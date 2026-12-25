@@ -4,8 +4,9 @@ import pytest
 from playwright.sync_api import sync_playwright
 
 from night_shift.adapters.applier.assisted import apply_url, wait_for_confirmation
-from night_shift.adapters.applier.form_filler import Candidate, fill_form
+from night_shift.adapters.applier.form_filler import fill_form
 from night_shift.config import FixedAnswer
+from night_shift.domain.candidate import Candidate
 from night_shift.domain.enums import Source
 from night_shift.domain.form_fields import Field, classify, is_confirmation
 
@@ -221,4 +222,98 @@ def test_required_by_asterisk_only_is_reported(browser, cand):
     )
     report = fill_form(page, cand)
     assert report.unanswered_required == ["Nome da Universidade *", "Grau *"]
+    page.close()
+
+
+# Imita o react-select do Greenhouse: input combobox, lista que só existe aberta e um input
+# de apoio obrigatório e invisível para leitores de tela.
+REACT_SELECT = """<!doctype html><html><body><form>
+  <div id="root"></div>
+  <label for="nat">Nível de inglês</label>
+  <select id="nat"><option value="">Escolha</option><option>Básico</option>
+    <option>Intermediário</option></select>
+  <fieldset><legend>Você foi indicado por alguém? *</legend>
+    <label><input type="checkbox" name="ref[]" required>Sim</label>
+    <label><input type="checkbox" name="ref[]" required>Não</label></fieldset>
+  <fieldset><legend>Consentimento *</legend>
+    <label><input type="radio" name="ok" required>Sim</label>
+    <label><input type="radio" name="ok" required>Não</label></fieldset>
+</form><script>
+const combo = (id, label, options, search) => {
+  const box = document.createElement('div');
+  box.innerHTML = `<label id="${id}-label" for="${id}">${label}</label>
+    <div class="select__control"><input id="${id}" role="combobox" aria-required="true"
+      aria-labelledby="${id}-label"></div><input required aria-hidden="true" tabindex="-1">`;
+  document.getElementById('root').append(box);
+  const input = box.querySelector('[role=combobox]');
+  const close = () => { box.querySelector('[role=listbox]')?.remove();
+    input.removeAttribute('aria-controls'); };
+  const open = () => {
+    close();
+    input.setAttribute('aria-controls', id + '-listbox');
+    const list = document.createElement('div');
+    list.id = id + '-listbox'; list.setAttribute('role', 'listbox');
+    if (!search || input.value) for (const o of options) {
+      const el = document.createElement('div');
+      el.setAttribute('role', 'option'); el.textContent = o;
+      el.onclick = () => { box.querySelector('.select__single-value')?.remove();
+        const v = document.createElement('div'); v.className = 'select__single-value';
+        v.textContent = o; input.value = ''; input.before(v); close(); };
+      list.append(el);
+    }
+    box.append(list);
+  };
+  input.onclick = open; if (search) input.oninput = open;
+  input.onkeydown = e => { if (e.key === 'Escape') close(); };
+};
+combo('rel', 'Possui parentesco com alguém?*', ['Yes', 'No']);
+combo('sal', 'Qual a sua pretensão salarial?*', ['Até R$ 4.000', 'De R$ 4.001 a R$ 8.000']);
+combo('race', 'Você se identifica com qual raça?*', ['Branca', 'Parda', 'Preta']);
+combo('kafka', 'Experiência com Kafka?*', ['Pouca', 'Muita']);
+combo('city', 'Localização (cidade)*', ['São Paulo, Brazil', 'São Paulo, Portugal'], true);
+</script></body></html>"""
+
+
+def test_fill_lists_and_option_groups(browser, cand):
+    from dataclasses import replace
+
+    bank = {"relative": "nao", "referral": "nao", "salary": "6000", "english": "intermediário"}
+    page = browser.new_page()
+    page.set_content(REACT_SELECT)
+    report = fill_form(page, replace(cand, answers=[], bank=bank))
+
+    def chosen(cid):
+        el = page.locator(f"#{cid}").locator("xpath=..").locator(".select__single-value")
+        return el.inner_text() if el.count() else None
+
+    assert chosen("rel") == "No" and chosen("sal") == "De R$ 4.001 a R$ 8.000"
+    assert chosen("city") == "São Paulo, Brazil"
+    assert page.locator("#nat").evaluate("e => e.value") == "Intermediário"
+    assert (
+        page.get_by_label("Não").first.is_checked()
+        and not page.get_by_label("Sim").first.is_checked()
+    )
+    assert chosen("race") is None, "raça nunca é preenchida"
+    assert chosen("kafka") is None, "sem resposta sua, fica para você"
+    assert page.locator("[role=listbox]").count() == 0, "não deixa lista aberta"
+    assert page.locator("[name=ok]:checked").count() == 0, "consentimento é seu"
+    assert set(report.sensitive_skipped) == {
+        "Você se identifica com qual raça?*",
+        "Consentimento *",
+    }
+    assert set(report.unanswered_required) == {
+        "Você se identifica com qual raça?*",
+        "Experiência com Kafka?*",
+        "Consentimento *",
+    }
+    page.close()
+
+
+def test_email_of_who_referred_you_is_not_your_email(browser, cand):
+    page = browser.new_page()
+    page.set_content(
+        '<label for="e">Se sim, informe o e-mail de quem te indicou</label><input id="e">'
+    )
+    fill_form(page, cand)
+    assert page.input_value("#e") == ""
     page.close()

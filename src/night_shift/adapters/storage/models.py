@@ -205,3 +205,15 @@ class Run(Base):
     current_item: Mapped[str | None] = mapped_column(String(300))
     budget_ends_at: Mapped[datetime | None]
     log_path: Mapped[str | None] = mapped_column(String(500))
+
+
+class FormAnswer(Base):
+    """Banco de respostas dos formulários. ``key``: assunto (``domain/answers.py``) ou
+    ``q:<pergunta>`` para uma pergunta específica. Dado pessoal: só no banco local."""
+
+    __tablename__ = "form_answers"
+
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    label: Mapped[str] = mapped_column(String(500))
+    value: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)

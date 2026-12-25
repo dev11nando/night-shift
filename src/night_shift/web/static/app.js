@@ -82,7 +82,7 @@ document.body.addEventListener("htmx:afterSettle", () => {
 });
 
 let pendingG = false;
-const GO = { h: "/", v: "/ao-vivo", f: "/fila", u: "/funil", o: "/outreach", m: "/mercado" };
+const GO = { h: "/", v: "/ao-vivo", f: "/fila", u: "/funil", o: "/outreach", r: "/respostas", m: "/mercado" };
 
 document.addEventListener("keydown", (e) => {
   const tag = (e.target.tagName || "").toLowerCase();
@@ -118,6 +118,7 @@ document.addEventListener("keydown", (e) => {
     case "d": press("d"); break;
     case "x": press("x"); break;
     case "c": press("c"); break;
+    case "r": press("r"); break;
     case "z": if (lastUndo) lastUndo.click(); break;
     case "/": {
       const search = document.querySelector("input[type=search]");

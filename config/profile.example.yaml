@@ -49,6 +49,7 @@ llm:
 application:                          # night-shift apply (aplicação assistida)
   current_company: null               # campo "empresa atual"; null = deixa para você
   wait_minutes: 15                    # tempo para você conferir e enviar cada formulário
+  # As perguntas comuns ficam na página Respostas do painel; aqui, só casos por regex.
   answers:                            # respostas fixas, casadas pelo rótulo do campo (regex)
     - {pattern: "pretens|salary expectation", answer: "R$ 6.000 (CLT)"}
     - {pattern: "relocation|mudan.a de cidade", answer: "Não preciso de mudança"}

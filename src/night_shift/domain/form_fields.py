@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from night_shift.config import FixedAnswer
+from night_shift.domain.answers import CONDITIONAL, Topic, match_topic, question_key
 from night_shift.domain.text import fold
 
 
@@ -29,9 +30,16 @@ class Field(StrEnum):
 # Documento, dados demográficos e de saúde: só você responde.
 SENSITIVE = re.compile(
     r"\b(cpf|rg|cnh|passaporte|passport|ssn|social security|documento|"
-    r"raca|etnia|race|ethnic|cor\b|genero|gender|sexo|orientacao|sexual|"
+    r"raca|racial|etnia|etnic|race|ethnic|cor\b|genero|gender|sexo|orientacao|sexual|"
     r"deficiencia|disability|neurodivers|pcd|pronome|pronoun|idade|age\b|"
-    r"nascimento|birth|religi|veteran|criminal|antecedente)",
+    r"nascimento|birth|religi|veteran|criminal|antecedente|"
+    r"cid\b|laudo|acessibilidade|accommodation|adaptac)",
+)
+
+# Aceitar termos em seu nome é decisão sua.
+CONSENT = re.compile(
+    r"\b(de acordo|concord|consent|aceit[eo]\b|aceita (os|as|nossos?|nossas?)|lgpd|gdpr|"
+    r"privacidade|privacy|data protection|termos|terms)"
 )
 
 # Ordem importa: o primeiro que casar vence.
@@ -45,7 +53,7 @@ _RULES: list[tuple[Field, re.Pattern]] = [
     (Field.LINKEDIN, re.compile(r"linkedin")),
     (Field.GITHUB, re.compile(r"github")),
     (Field.CURRENT_COMPANY, re.compile(r"current company|empresa atual|current employer")),
-    (Field.LOCATION, re.compile(r"localiza|location|cidade|^city")),
+    (Field.LOCATION, re.compile(r"localiza|location|\bcidades?\b|^city")),
     (
         Field.COVER_LETTER,
         re.compile(
@@ -60,7 +68,8 @@ _RULES: list[tuple[Field, re.Pattern]] = [
 class Classified:
     field: Field | None = None
     sensitive: bool = False
-    answer: str | None = None  # resposta fixa configurada
+    answer: str | None = None  # resposta sua (banco de respostas ou profile.yaml)
+    topic: Topic | None = None
 
 
 def normalize_label(label: str) -> str:
@@ -68,24 +77,45 @@ def normalize_label(label: str) -> str:
     return re.sub(r"[*✱:]+", " ", fold(label)).strip()
 
 
-def classify(label: str, answers: list[FixedAnswer], has_last_name_field: bool) -> Classified:
+def classify(
+    label: str,
+    answers: list[FixedAnswer],
+    has_last_name_field: bool,
+    company: str | None = None,
+    bank: dict[str, str] | None = None,
+) -> Classified:
     norm = normalize_label(label)
     if not norm:
         return Classified()
-    if SENSITIVE.search(norm):
+    if SENSITIVE.search(norm) or CONSENT.search(norm):
         return Classified(sensitive=True)
+    # Resposta sua para exatamente esta pergunta ganha de qualquer regra.
+    if bank and (own := bank.get(question_key(norm))):
+        return Classified(answer=own)
+    if CONDITIONAL.search(norm):
+        return Classified()
+    if topic := match_topic(norm, company):
+        if answer := (bank or {}).get(topic.key):
+            return Classified(answer=answer, topic=topic)
+        fixed = _fixed(label, norm, answers)
+        return Classified(answer=fixed, topic=None if fixed else topic)
     for field, pattern in _RULES:
         if pattern.search(norm):
             # "Nome" sozinho é primeiro nome quando o formulário tem "Sobrenome" separado.
             if field is Field.FULL_NAME and has_last_name_field:
                 return Classified(Field.FIRST_NAME)
             return Classified(field)
+    return Classified(answer=_fixed(label, norm, answers))
+
+
+def _fixed(label: str, norm: str, answers: list[FixedAnswer]) -> str | None:
+    """Resposta por regex do ``profile.yaml`` (``application.answers``)."""
     for fixed in answers:
         if re.search(fixed.pattern, norm, re.IGNORECASE) or re.search(
             fixed.pattern, label, re.IGNORECASE
         ):
-            return Classified(answer=fixed.answer)
-    return Classified()
+            return fixed.answer
+    return None
 
 
 CONFIRMATION = re.compile(

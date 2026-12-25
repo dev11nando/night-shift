@@ -314,3 +314,20 @@ dialog#shortcuts::backdrop { background: rgb(0 0 0 / .45); }
 .keys dd { margin: 0; color: var(--muted); }
 kbd { display: inline-block; min-width: 1.4em; padding: 0 .35em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; font: .8rem ui-monospace, monospace; text-align: center; background: var(--bg); }
 .linklike { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+
+/* ------------------------------------------------------------- respostas e cola */
+.answers, .cola { list-style: none; padding: 0; margin: 0 0 2rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.answers li, .cola li { display: grid; grid-template-columns: 1fr minmax(12rem, 22rem); gap: .25rem 1rem; align-items: center; padding: .6rem .9rem; }
+.answers li + li, .cola li + li { border-top: 1px solid var(--border); }
+.answers small { display: block; color: var(--muted); }
+.answers .blank label { font-weight: 600; }
+.answers input:not([type=hidden]), .answers select, .cola input:not([type=hidden]), .cola select {
+  width: 100%; padding: .35rem .6rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit;
+}
+.answers ::placeholder { color: var(--muted); }
+.cola .a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
+.cola .a form { flex: 1; }
+.cola .is-missing { box-shadow: inset 3px 0 0 var(--mid); }
+.cola .a .btn { flex: none; }
+.cola .is-ok .a span { font-weight: 600; white-space: pre-line; max-height: 7.5rem; overflow: auto; }
+@media (max-width: 640px) { .answers li, .cola li { grid-template-columns: 1fr; } }

@@ -69,6 +69,7 @@
   <div class="actions">
     <a class="btn small" href="{{ j.url }}" target="_blank" rel="noopener" data-key="a" title="Abrir vaga (a)">Abrir vaga</a>
     {% if app and app.cv_variant_path %}<a class="btn small" href="/jobs/{{ j.id }}/cv" target="_blank" rel="noopener" data-key="c" title="{{ app.cv_variant_path.replace('\\', '/').split('/')[-1] }} (c)">CV {{ app.cv_variant_path.replace('\\', '/').split('/')[-1][-9:-4] }}</a>{% endif %}
+    {% if j.source == 'greenhouse' and not decided and not j.closed_at %}<a class="btn small" href="/jobs/{{ j.id }}/cola" target="_blank" data-key="r" title="Perguntas do formulário com as suas respostas (r)">Cola</a>{% endif %}
     {% if decided %}
       <button class="btn small" hx-post="/jobs/{{ j.id }}/undo" hx-target="#job-{{ j.id }}" hx-swap="outerHTML">Voltar para fila</button>
     {% else %}
