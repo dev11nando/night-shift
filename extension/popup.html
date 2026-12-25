@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>night-shift</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header id="job"><p class="muted">Procurando a vaga…</p></header>
+    <p id="error" role="alert" hidden></p>
+    <main id="actions" hidden>
+      <button id="fill" class="primary">Preencher</button>
+      <button id="sent" hidden>Já enviei</button>
+    </main>
+    <section id="report" aria-live="polite"></section>
+    <section id="learn" hidden>
+      <h2>Guardar para as próximas vagas?</h2>
+      <ul class="checks"></ul>
+      <button>Guardar respostas</button>
+    </section>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

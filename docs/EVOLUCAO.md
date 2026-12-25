@@ -1,7 +1,7 @@
 # Evolução do night-shift
 
 Escrito em 25/12/2026. Mapa do que dá para automatizar e plano do sistema com front e back.
-**Status: aprovado em 25/12/2026; fase A entregue.** O escopo original continua em [ESCOPO.md](ESCOPO.md).
+**Status: aprovado em 25/12/2026; fases A e B entregues (na B, falta testar Gupy e BTG no seu navegador).** O escopo original continua em [ESCOPO.md](ESCOPO.md).
 
 ## 1. Onde estamos
 
@@ -118,7 +118,8 @@ adiado volta na data escolhida [11].
 - **Extensão própria** no lugar do navegador do robô: roda no seu Chrome, já logado, e você
   envia. É o único caminho que vemos para a Gupy e talvez para o BTG.
 - **Segurança:** respostas e CV saem por essa API, então ela só atende em 127.0.0.1, confere o
-  Host e só aceita escrita com um header próprio. A extensão (fase B) vai exigir um token.
+  Host e só aceita escrita com um header próprio. A extensão tem rotas próprias que só atendem a
+  origem dela (id fixo pela chave do manifesto), então não precisa de token nem de pareamento.
 
 ### Fases (um PR cada)
 
@@ -134,6 +135,9 @@ adiado volta na data escolhida [11].
 O painel atual segue funcionando até a fase E. A extensão vem cedo porque ataca o gargalo.
 
 ### Riscos a testar primeiro
+
+Resultado em 25/12/2026, no Chromium 159: 1 e 2 **funcionam** (testes em
+`tests/test_extension.py` e prévia em 5 formulários reais). O 3 continua aberto.
 
 1. **Extensão falando com o PC.** O Chrome passou a pedir permissão para sites acessarem o
    localhost [12]. A documentação de extensões prevê acesso via `host_permissions` [13], mas há

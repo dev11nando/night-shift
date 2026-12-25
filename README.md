@@ -68,6 +68,20 @@ na primeira vez e quando o código muda. Sem Node, o painel antigo funciona igua
 Para mexer no front: `night-shift serve` em um terminal e, em outro, na pasta `frontend/`,
 `npm run dev`. Testes: `npm test`. O plano está em [docs/EVOLUCAO.md](docs/EVOLUCAO.md).
 
+### Extensão do Chrome
+
+Preenche o formulário da vaga no **seu** navegador, com o seu login. Você confere e envia.
+
+1. Abra `chrome://extensions` e ligue o **Modo do desenvolvedor**.
+2. **Carregar sem compactação** e escolha a pasta `extension/` deste projeto.
+3. Com o painel aberto (`night-shift serve`), entre no formulário da vaga, clique no ícone do
+   night-shift (ou `Alt+Shift+N`) e em **Preencher**.
+
+Depois de responder o que faltou, abra o ícone de novo para guardar as respostas novas e marcar
+a vaga como enviada. Campo pessoal e aceite de termos nunca são preenchidos nem guardados. Ao
+anexar o CV, o Greenhouse já sobe o arquivo, antes de você enviar o formulário. A extensão só
+fala com o painel na porta padrão (8765).
+
 ### Currículo (perfis por stack)
 
 ```powershell
