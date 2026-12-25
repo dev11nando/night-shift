@@ -11,15 +11,20 @@ import typer
 from night_shift import __version__
 from night_shift.adapters.llm.claude_cli import ClaudeCLI, find_executable
 from night_shift.adapters.llm.ollama import OllamaEmbedder, OllamaLLM
+from night_shift.adapters.questions import greenhouse_questions
 from night_shift.adapters.render.cv_pdf import page_count, render_cv_pdf, render_cv_pdf_info
 from night_shift.adapters.scheduler.windows_task import ON_DEMAND_TASK, WindowsTaskScheduler
 from night_shift.adapters.sources import build_checkers, build_sources
 from night_shift.adapters.sources.ats import ATS_SOURCES
 from night_shift.adapters.sources.http import PoliteClient, make_client
 from night_shift.adapters.storage import db
+from night_shift.adapters.storage.answers import AnswersRepository
 from night_shift.adapters.storage.documents import DocumentsRepository
+from night_shift.adapters.storage.models import Job
 from night_shift.adapters.storage.outreach import OutreachRepository
-from night_shift.adapters.storage.repository import JobRepository
+from night_shift.adapters.storage.repository import JobRepository, to_posting
+from night_shift.application.apply import build_candidate
+from night_shift.application.documents import job_language
 from night_shift.application.keywords import KeywordEmbedder
 from night_shift.application.pipeline import Pipeline
 from night_shift.config import (
@@ -473,6 +478,16 @@ def jobs(
             typer.echo(f"     {j.url}\n")
 
 
+def _cv_file(paths: ProjectPaths, profile: Profile, job: Job | None) -> Path:
+    """O CV a anexar: o que os documentos da vaga apontam ou o fixo do tipo dela."""
+    if job is not None and job.application and job.application.cv_variant_path:
+        return Path(job.application.cv_variant_path)
+    lang = job_language(to_posting(job)) if job is not None else "pt"
+    stack = job.stack if job is not None else None
+    folder = paths.cv_output_dir
+    return folder / stable_cv_name(folder, profile.short_name, stack, lang)
+
+
 def _start_on_demand(paths: ProjectPaths) -> str:
     """Botão 'Buscar vagas' do painel. Dispara a tarefa ``\\NightShift\\OnDemand``, que não
     tem horário (nunca roda sozinha) e é independente da noturna: funciona mesmo com a busca
@@ -531,6 +546,22 @@ def serve(
         threading.Timer(1.5, os._exit, args=[0]).start()
         return report.lines()
 
+    http = PoliteClient(make_client(), min_interval=0.2)
+
+    def make_candidate(saved: dict[str, str], job: Job | None):
+        # Lê os arquivos a cada uso: editar o profile ou o CV vale sem reiniciar o painel.
+        prof, cv = load_profile(paths.profile_file), load_cv(paths.cv_file)
+        app_row = job.application if job else None
+        return build_candidate(
+            prof,
+            cv,
+            _cv_file(paths, prof, job),
+            app_row.cover_letter if app_row else None,
+            saved=saved,
+            company=job.company_name if job else None,
+            level=job.level if job else None,
+        )
+
     web_app = create_app(
         pipeline.sessions,
         auto_threshold=threshold,
@@ -542,6 +573,8 @@ def serve(
         request_stop=StopFlag(paths.run_dir).request,
         start_run=(lambda: _start_on_demand(paths)) if scheduler else None,
         outreach_daily_limit=daily_outreach,
+        make_candidate=make_candidate,
+        form_questions=lambda slug, ext: greenhouse_questions(http, slug, ext),
     )
     uvicorn.run(web_app, host="127.0.0.1", port=port, log_level="warning")
 
@@ -575,7 +608,6 @@ def apply(
     reconhece a confirmação e marca a vaga como aplicada. Nunca envia sozinho."""
     from night_shift.adapters.applier.assisted import AssistedApplier, apply_url
     from night_shift.adapters.storage.applications import ApplyRepository
-    from night_shift.application.apply import build_candidate
 
     paths = _paths()
     enter_managed_process(paths, "apply")
@@ -603,13 +635,20 @@ def apply(
                 return
             scores = repo.ready(min(limit, room) if not preview else limit)
         plan = []
+        bank = AnswersRepository(s).bank()
         for sc in scores:
             j, app_row = sc.job, sc.job.application
             url = apply_url(j.source, j.company.ats_slug if j.company else None, j.external_id)
-            cv_path = app_row.cv_variant_path if app_row else None
-            plan.append(
-                (j.id, j.title, j.company_name, url, cv_path, app_row and app_row.cover_letter)
+            cand = build_candidate(
+                profile,
+                cv,
+                _cv_file(paths, profile, j),
+                app_row.cover_letter if app_row else None,
+                saved=bank,
+                company=j.company_name,
+                level=j.level,
             )
+            plan.append((j.id, j.title, j.company_name, url, cand))
 
     if not plan:
         typer.echo(
@@ -627,15 +666,14 @@ def apply(
         headless=preview,
         wait_minutes=profile.application.wait_minutes,
     ) as applier:
-        for n, (job_id, title, company, url, cv_path, letter) in enumerate(plan, 1):
+        for n, (job_id, title, company, url, cand) in enumerate(plan, 1):
             if stop.is_set():
                 typer.echo("parada solicitada")
                 break
             typer.echo(f"[{n}/{len(plan)}] {title} — {company}")
-            if url is None or not cv_path:
-                typer.echo("  pulada: sem URL do formulário ou sem CV")
+            if url is None or not cand.resume_pdf.exists():
+                typer.echo("  pulada: sem URL do formulário ou sem CV (rode `night-shift cv pdf`)")
                 continue
-            cand = build_candidate(profile, cv, Path(cv_path), letter)
             outcome = applier.apply(job_id, url, cand, preview=preview)
             with pipeline.sessions.begin() as s:
                 ApplyRepository(s, threshold).save_outcome(

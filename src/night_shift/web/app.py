@@ -15,6 +15,8 @@ from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import Session, sessionmaker
 
 from night_shift import __version__
+from night_shift.adapters.questions import Question
+from night_shift.adapters.storage.answers import AnswersRepository
 from night_shift.adapters.storage.funnel import REJECTED as FUNNEL_REJECTED
 from night_shift.adapters.storage.funnel import STAGES as FUNNEL_STAGES
 from night_shift.adapters.storage.funnel import FunnelRepository
@@ -22,8 +24,12 @@ from night_shift.adapters.storage.models import Job
 from night_shift.adapters.storage.outreach import OutreachRepository
 from night_shift.adapters.storage.review import ORDERS, ReviewRepository
 from night_shift.application.outreach import linkedin_people_search
-from night_shift.domain.enums import ApplicationStatus, OutreachStatus
+from night_shift.domain.answers import BY_KEY, TOPICS, clean_value, from_option, question_key
+from night_shift.domain.candidate import Candidate
+from night_shift.domain.enums import ApplicationStatus, OutreachStatus, Source
+from night_shift.domain.form_fields import classify, normalize_label
 from night_shift.domain.lanes import Lane, manual_reason
+from night_shift.ports import SourceError
 from night_shift.web.live import live_context
 
 HERE = Path(__file__).parent
@@ -136,6 +142,8 @@ def create_app(
     request_stop: Callable[[], None] | None = None,
     start_run: Callable[[], str] | None = None,
     outreach_daily_limit: int = 10,
+    make_candidate: Callable[[dict[str, str], Job | None], Candidate] | None = None,
+    form_questions: Callable[[str, str], list[Question]] | None = None,
 ) -> FastAPI:
     """``auto_threshold``: nota mínima para uma vaga de fonte de baixo risco ir para a fila
     automática (``automation.auto_apply_min_score`` no profile.yaml)."""
@@ -326,6 +334,94 @@ def create_app(
         }
         undo = None if action == "undo" else f"/outreach/{outreach_id}/undo"
         return toast(response, messages[action], undo, f"#outreach-{outreach_id}")
+
+    # -------------------------------------------------------------- respostas
+
+    def topic_rows(repo: ReviewRepository) -> list[dict]:
+        """Cada assunto com a sua resposta e, sem ela, a que vem do CV ou do profile."""
+        saved = AnswersRepository(repo.s).bank()
+        known = make_candidate({}, None).bank if make_candidate else {}
+        rows = [
+            {"t": t, "saved": saved.get(t.key, ""), "known": known.get(t.key, "")} for t in TOPICS
+        ]
+        # Em branco primeiro: é o que falta você responder.
+        return sorted(rows, key=lambda r: bool(r["saved"] or r["known"]))
+
+    @app.get("/respostas", response_class=HTMLResponse)
+    def respostas(request: Request, repo: Repo):
+        rows = topic_rows(repo)
+        return page(
+            request,
+            "respostas.html",
+            repo,
+            active="respostas",
+            rows=rows,
+            missing=sum(not r["saved"] and not r["known"] for r in rows),
+            specific=AnswersRepository(repo.s).specific(),
+        )
+
+    @app.post("/respostas", response_class=HTMLResponse)
+    def salvar_resposta(
+        request: Request,
+        repo: Repo,
+        key: Annotated[str, Form(max_length=200)],
+        value: Annotated[str, Form(max_length=2000)] = "",
+        label: Annotated[str, Form(max_length=500)] = "",
+        assunto: Annotated[str, Form(max_length=50)] = "",
+    ):
+        """``assunto``: a pergunta (da Cola) é de um assunto conhecido. Se a opção escolhida
+        responde o assunto todo ("No" para parentesco), vale para todas as empresas; senão,
+        só para essa pergunta."""
+        if request.headers.get("HX-Request") != "true":
+            raise HTTPException(403, "use o painel")
+        if assunto in BY_KEY and (general := from_option(BY_KEY[assunto], value)):
+            key, value = assunto, general
+        topic = BY_KEY.get(key)
+        if topic is None and not key.startswith("q:"):
+            raise HTTPException(404, "assunto desconhecido")
+        if topic is None and classify(label, [], False).sensitive:
+            raise HTTPException(422, "pergunta pessoal não é guardada")
+        try:
+            clean = clean_value(topic, value) if topic else value.strip()
+        except ValueError as e:
+            return toast(Response(status_code=204), f"Não salvei: {e}.")
+        AnswersRepository(repo.s).save(key, topic.label if topic else label, clean)
+        name = topic.label if topic else "resposta"
+        return toast(Response(status_code=204), f"{'Salva' if clean else 'Apagada'}: {name}")
+
+    @app.get("/jobs/{job_id}/cola", response_class=HTMLResponse)
+    def cola(request: Request, repo: Repo, job_id: int):
+        """Perguntas do formulário da vaga com a sua resposta para cada uma, para candidatar
+        no seu navegador."""
+        job = repo.s.get(Job, job_id)
+        slug = job.company.ats_slug if job and job.company else None
+        if job is None or job.source is not Source.GREENHOUSE or not slug:
+            raise HTTPException(404, "esta vaga não tem cola")
+        if make_candidate is None or form_questions is None:
+            raise HTTPException(404)
+        cand = make_candidate(AnswersRepository(repo.s).bank(), job)
+        try:
+            questions, error = form_questions(slug, job.external_id), None
+        except SourceError as e:
+            questions, error = [], str(e)
+        has_last = any(normalize_label(q.label) in ("sobrenome", "last name") for q in questions)
+        rows = []
+        for q in questions:
+            r = cand.resolve(q.label, q.options, has_last_name=has_last)
+            kind = (
+                "file"
+                if q.type == "input_file"
+                else "sensitive"
+                if r.sensitive
+                else "ok"
+                if r.value
+                else "missing"
+            )
+            key = question_key(normalize_label(q.label))
+            rows.append({"q": q, "value": r.value, "kind": kind, "key": key, "topic": r.topic})
+        return page(
+            request, "cola.html", repo, active="fila", job=job, rows=rows, error=error, cand=cand
+        )
 
     # ------------------------------------------------------------------ funil
 

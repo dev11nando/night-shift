@@ -17,6 +17,7 @@
       <a href="/fila" class="{{ 'active' if active == 'fila' }}">Fila {% include "_queue_count.html" %}</a>
       <a href="/funil" class="{{ 'active' if active == 'funil' }}">Funil</a>
       <a href="/outreach" class="{{ 'active' if active == 'outreach' }}">Outreach{% if ready_emails %} <span class="pill" title="e-mails prontos para enviar">{{ ready_emails }}</span>{% endif %}</a>
+      <a href="/respostas" class="{{ 'active' if active == 'respostas' }}">Respostas</a>
       <a href="/mercado" class="{{ 'active' if active == 'mercado' }}">Mercado</a>
     </nav>
     <div class="top-actions">
@@ -43,13 +44,14 @@
       <dt><kbd>o</kbd> ou <kbd>Enter</kbd></dt><dd>abre ou fecha os detalhes</dd>
       <dt><kbd>a</kbd></dt><dd>abre a vaga em outra aba</dd>
       <dt><kbd>c</kbd></dt><dd>abre o CV da vaga</dd>
+      <dt><kbd>r</kbd></dt><dd>abre a cola do formulário</dd>
       <dt><kbd>d</kbd></dt><dd>Done (Fila) · Marcar enviada (Outreach)</dd>
       <dt><kbd>x</kbd></dt><dd>descartar</dd>
       <dt><kbd>z</kbd></dt><dd>desfaz a última ação</dd>
       <dt><kbd>/</kbd></dt><dd>busca na Fila</dd>
       <dt><kbd>b</kbd></dt><dd>Buscar vagas (pede confirmação)</dd>
-      <dt><kbd>g</kbd> + <kbd>h</kbd> <kbd>v</kbd> <kbd>f</kbd> <kbd>u</kbd> <kbd>o</kbd> <kbd>m</kbd></dt>
-      <dd>vai para Hoje, Ao vivo, Fila, Funil, Outreach, Mercado</dd>
+      <dt><kbd>g</kbd> + <kbd>h</kbd> <kbd>v</kbd> <kbd>f</kbd> <kbd>u</kbd> <kbd>o</kbd> <kbd>r</kbd> <kbd>m</kbd></dt>
+      <dd>vai para Hoje, Ao vivo, Fila, Funil, Outreach, Respostas, Mercado</dd>
       <dt><kbd>?</kbd> · <kbd>Esc</kbd></dt><dd>mostra / fecha esta ajuda</dd>
     </dl>
     <form method="dialog"><button class="btn">Fechar</button></form>

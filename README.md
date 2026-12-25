@@ -125,6 +125,12 @@ uv run night-shift apply --preview     # só preenche e tira print, sem enviar
 ```
 
 O sistema preenche dados, CV do tipo da vaga e carta; **você confere, completa e clica em enviar**.
+
+Perguntas que se repetem (pretensão, parentesco, inglês, senioridade...) ficam na página **Respostas** do
+painel: você responde uma vez e o preenchimento usa, inclusive em listas de seleção. Para sites que
+bloqueiam navegador automatizado (ex.: BTG), use o botão **Cola** no cartão da vaga: ele lista as perguntas
+do formulário com as suas respostas, prontas para copiar. CPF, dados de diversidade e saúde e aceite de
+termos nunca são preenchidos nem guardados.
 Ele nunca envia sozinho e nunca preenche CPF, raça, gênero, orientação ou deficiência.
 Configure `application.current_company` e `application.answers` no `profile.yaml` e o
 LinkedIn em `contact.linkedin` do `cv_master.yaml` para sobrar menos campo para você.
