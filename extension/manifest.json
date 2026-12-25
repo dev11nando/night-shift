@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "night-shift",
+  "version": "0.1.0",
+  "description": "Preenche o formulário da vaga com as suas respostas do night-shift. Você confere e envia.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyCp92y/F/yjGnCGkrjp083s/Rb/NFynLGw5kLLhXmRQbTtLMQZd3/qMS6w1ZsNB6KhTQzwrRl/ROHpThQtjMWlXF9ABsnd3kV7GrCGlqk01PbUJJhl/DSyEWqvolbq1pa+qk04BdR0dUqzJ3WiO0WPmM5P44Fd9zkoeWwbiy1G892UaDdWcKHQCe1v18JOOJ7y40lhHaVCi2yFZMbts5Aw8498e9k7uSjP1fR4qwC6lUgN0+c7QCjZaxPVRmotmdP8mAzLZdw2yoYmN9aZ9+vViu3/6uQZMoqasOZbXUb9aSW8dQ1hWKEEeJxlpoaL2A5p45uzRGl7/m5+J2LjYY4QIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1:8765/*", "https://*.greenhouse.io/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "night-shift", "default_popup": "popup.html" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+N" } }
+  }
+}
