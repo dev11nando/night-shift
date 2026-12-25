@@ -75,6 +75,11 @@ ver o histórico, anotar e definir a próxima ação com prazo. Uma semana sem r
 ação, o cartão avisa que é hora de cobrar. Em **Empresas**, cada empresa junta vagas,
 candidaturas, mensagens e contato.
 
+### Mensagens
+
+E-mails para empresas sem vaga aberta. Ajuste o texto na tela, **Abrir no Gmail** (`1`), anexe o CV
+(tem link para baixar), envie e aperte **Já enviei** (`e`). Nada sai sozinho.
+
 ### Meu perfil e Motor
 
 Em **Meu perfil** ficam as respostas dos formulários, as preferências (níveis, modelo, pretensão,

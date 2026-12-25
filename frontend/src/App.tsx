@@ -4,6 +4,7 @@ import { Companies } from "./Companies";
 import { Desk } from "./Desk";
 import { Engine } from "./Engine";
 import { useKeys } from "./keys";
+import { Messages } from "./Messages";
 import { Profile } from "./Profile";
 import { RunBar } from "./RunBar";
 
@@ -24,12 +25,13 @@ const TITLES: Record<string, string> = {
   "": "Mesa",
   candidaturas: "Candidaturas",
   empresas: "Empresas",
+  mensagens: "Mensagens",
   perfil: "Meu perfil",
   motor: "Motor",
 };
 
 export function App() {
-  const [page = "", id] = useHash().split("/");
+  const [page = "", id, extra] = useHash().split("/");
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const notify = useCallback<Notify>((text, undo) => setToast({ text, undo }), []);
   useEffect(() => {
@@ -66,7 +68,6 @@ export function App() {
         </a>
         <nav aria-label="Principal">
           {Object.entries(TITLES).map(([to, label]) => link(to, label))}
-          <a href="/outreach">Outreach</a>
           <a href="/mercado">Mercado</a>
           <a href="/">Painel antigo</a>
         </nav>
@@ -79,6 +80,8 @@ export function App() {
         <Companies selected={id ? Number(id) : null} />
       ) : known === "perfil" ? (
         <Profile notify={notify} />
+      ) : known === "mensagens" ? (
+        <Messages key={`${id}/${extra}`} notify={notify} startView={id} startId={extra ? Number(extra) : null} />
       ) : known === "motor" ? (
         <Engine />
       ) : (
