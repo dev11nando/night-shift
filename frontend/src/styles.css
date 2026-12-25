@@ -1,0 +1,98 @@
+/* Mesmas cores do painel (web/static/style.css). */
+:root {
+  --bg: #f6f6f4; --surface: #fff; --text: #1c1c1a; --muted: #6b6b66; --border: #e3e3de;
+  --accent: #3b5bdb; --accent-text: #fff; --selected: #e9edfb;
+  --high: #2b8a3e; --mid: #b35c00; --low: #6b7280; --flag-bg: #fff4e6; --flag-text: #a34d00;
+  --danger: #c92a2a; --radius: 6px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413; --surface: #1e1e1c; --text: #ececea; --muted: #9a9a94; --border: #2f2f2c;
+    --accent: #748ffc; --accent-text: #141413; --selected: #262b40;
+    --high: #69db7c; --mid: #ffa94d; --low: #9aa1a9; --flag-bg: #3a2a12; --flag-text: #ffc078;
+    --danger: #ff8787;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+h1 { font-size: 1.35rem; line-height: 1.3; margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 1rem; margin: 1.75rem 0 .5rem; }
+.muted { color: var(--muted); }
+.warn { color: var(--flag-text); font-weight: 600; }
+
+button, select, input {
+  font: inherit; color: inherit; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius); padding: .4rem .75rem; min-width: 0;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:disabled { cursor: default; color: var(--muted); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.small { padding: .1rem .5rem; font-size: .85rem; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+kbd { font: .75rem ui-monospace, Consolas, monospace; margin-left: .3rem; padding: 0 .3rem; border: 1px solid currentColor; border-radius: 3px; }
+
+.shell { display: flex; flex-direction: column; height: 100dvh; }
+.topbar { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.5rem; padding: .6rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--border); }
+.brand { font-weight: 700; color: var(--text); text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+nav a { color: var(--muted); text-decoration: none; padding: .2rem 0; border-bottom: 2px solid transparent; }
+nav a:hover { color: var(--text); }
+nav a.active { color: var(--text); border-color: var(--accent); }
+.runbar { margin-left: auto; display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.run-now { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); }
+.list-pane { display: flex; flex-direction: column; min-height: 0; background: var(--surface); border-right: 1px solid var(--border); }
+.filters { display: grid; gap: .5rem; padding: .75rem; border-bottom: 1px solid var(--border); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.rows { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.row { display: flex; gap: .75rem; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: .6rem .75rem; }
+.row:hover { background: var(--bg); }
+.row[aria-current] { background: var(--selected); }
+.row:focus-visible { outline-offset: -2px; }
+.row-text { display: grid; min-width: 0; font-size: .9rem; }
+.row-title { font-weight: 600; overflow-wrap: anywhere; }
+.score { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 1.6rem; }
+.score.high { color: var(--high); } .score.mid { color: var(--mid); } .score.low, .score.none { color: var(--low); }
+.notice { margin: 0; padding: 1rem; color: var(--muted); }
+.notice.bad { color: var(--danger); }
+
+.detail-pane { min-height: 0; }
+.detail-pane article { height: 100%; display: flex; flex-direction: column; }
+.detail-body { flex: 1; min-height: 0; overflow-y: auto; padding: 1.5rem 2rem 2rem; }
+.detail-body > * { max-width: 46rem; }
+.company { margin: .15rem 0 0; font-weight: 600; }
+.facts { margin: .15rem 0 1rem; }
+.detail-body .notice { padding: .25rem 0; }
+.flags { margin: .75rem 0; padding: .6rem .75rem .6rem 1.75rem; background: var(--flag-bg); color: var(--flag-text); border-radius: var(--radius); }
+.kit { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: .4rem 1rem; margin: 0; }
+.kit dt { color: var(--muted); } .kit dd { margin: 0; overflow-wrap: anywhere; }
+summary { cursor: pointer; color: var(--accent); }
+.letter, .description { white-space: pre-wrap; overflow-wrap: anywhere; }
+.form-rows { list-style: none; margin: 0; padding: 0; }
+.form-rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .25rem 1rem; padding: .5rem 0; border-top: 1px solid var(--border); font-size: .92rem; }
+.question { overflow-wrap: anywhere; }
+.answer { display: flex; align-items: flex-start; gap: .5rem; min-width: 0; }
+.answer input { flex: 1; } .answer-text { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.form-rows select { width: 100%; }
+
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 2rem; background: var(--surface); border-top: 1px solid var(--border); }
+.snooze { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .5rem; }
+.toast-area { position: fixed; right: 1.25rem; bottom: 4.75rem; max-width: min(26rem, calc(100vw - 2.5rem)); }
+.toast { display: flex; align-items: center; gap: .75rem; padding: .6rem .9rem; background: var(--text); color: var(--bg); border-radius: var(--radius); }
+.toast button { flex-shrink: 0; background: transparent; border-color: currentColor; white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .shell { height: auto; min-height: 100dvh; }
+  .cols { display: block; }
+  .list-pane { border-right: 0; }
+  .rows { max-height: 38dvh; }
+  .detail-body { padding: 1.25rem 1rem; overflow: visible; }
+  .form-rows li { grid-template-columns: 1fr; }
+  .actions { position: sticky; bottom: 0; padding: .75rem 1rem; }
+  .toast-area { bottom: 7.5rem; }
+}

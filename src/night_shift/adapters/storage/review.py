@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from statistics import median
 
 from sqlalchemy import func, or_, select
@@ -61,6 +61,7 @@ class ReviewRepository:
         q = self._scored().where(
             Score.llm_score >= min_score,
             Job.closed_at.is_(None),
+            _awake(),
             or_(Application.id.is_(None), Application.status == ApplicationStatus.QUEUED),
         )
         return (
@@ -110,6 +111,7 @@ class ReviewRepository:
             .where(
                 Job.source.in_(LINK_ONLY),
                 Job.closed_at.is_(None),
+                _awake(),
                 Score.filter_reason.is_(None),
                 or_(Application.id.is_(None), Application.status == ApplicationStatus.QUEUED),
             )
@@ -121,6 +123,37 @@ class ReviewRepository:
             for sc in self.s.scalars(q).unique()
             if all(t in fold(f"{sc.job.title} {sc.job.company_name}") for t in terms)
         ]
+
+    def snoozed(self) -> Sequence[Score]:
+        """Vagas que você adiou e ainda não voltaram, a próxima a voltar primeiro."""
+        q = (
+            select(Score)
+            .join(Score.job)
+            .outerjoin(Application, Application.job_id == Job.id)
+            .options(joinedload(Score.job).joinedload(Job.application))
+            .where(
+                Job.snoozed_until > utcnow(),
+                Job.closed_at.is_(None),
+                or_(Application.id.is_(None), Application.status == ApplicationStatus.QUEUED),
+            )
+            .order_by(Job.snoozed_until)
+        )
+        return self.s.scalars(q).unique().all()
+
+    def awaiting_score(self) -> int:
+        """Vagas que passaram no filtro e esperam a nota do LLM (a próxima busca avalia)."""
+        q = (
+            select(func.count())
+            .select_from(Score)
+            .join(Score.job)
+            .where(
+                Score.filter_reason.is_(None),
+                Score.llm_score.is_(None),
+                Job.closed_at.is_(None),
+                Job.source.not_in(LINK_ONLY),
+            )
+        )
+        return self.s.scalar(q) or 0
 
     def closed(self, limit: int = 100) -> Sequence[Score]:
         """Vagas que passaram no filtro e saíram do ar antes de você decidir, as que fecharam
@@ -192,13 +225,22 @@ class ReviewRepository:
         app = job.application or Application(job_id=job.id, risk=SOURCE_RISK[job.source])
         app.status = status
         app.applied_at = utcnow() if status is ApplicationStatus.APPLIED_MANUAL else None
+        job.snoozed_until = None
         self.s.add(app)
         self.s.flush()
         return job.score
 
-    def undo(self, job_id: int) -> Score:
-        """Devolve a vaga para a fila."""
+    def snooze(self, job_id: int, until: datetime) -> Score:
+        """Tira a vaga da fila até ``until``; ela volta sozinha."""
         job = self.s.get_one(Job, job_id)
+        job.snoozed_until = until.astimezone(UTC)
+        self.s.flush()
+        return job.score
+
+    def undo(self, job_id: int) -> Score:
+        """Devolve a vaga para a fila (decidida ou adiada)."""
+        job = self.s.get_one(Job, job_id)
+        job.snoozed_until = None
         if job.application is not None:
             job.application.status = ApplicationStatus.QUEUED
             job.application.applied_at = None
@@ -260,6 +302,10 @@ class ReviewRepository:
             .order_by(Job.salary_min.desc().nulls_last())
             .limit(limit)
         ).all()
+
+
+def _awake():
+    return or_(Job.snoozed_until.is_(None), Job.snoozed_until <= utcnow())
 
 
 def _aware(value):

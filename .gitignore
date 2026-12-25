@@ -25,3 +25,6 @@ output/
 .idea/
 Thumbs.db
 desktop.ini
+
+# Front
+node_modules/
