@@ -473,3 +473,15 @@ def test_link_only_tab(client, sessions):
     assert "Para conferir (1)" in html and "Dev Backend Cora" in html
     assert "Descrição só no site da empresa" in html and "1 vaga com" not in html
     assert "Nenhuma vaga com" in client.get("/fila?view=conferir&q=xyz").text
+
+
+def test_closed_tab(client, seeded, sessions):
+    assert "Fechadas" not in client.get("/fila").text
+    with sessions.begin() as s:
+        s.get(Job, seeded["mid"]).closed_at = utcnow()
+    html = client.get("/fila").text
+    assert "Fechadas (1)" in html and "Desenvolvedor Python" not in html and "Manual (2)" in html
+    closed = client.get("/fila?view=fechadas").text
+    assert "Desenvolvedor Python" in closed and ">fechada</span>" in closed
+    client.post(f"/jobs/{seeded['mid']}/done", headers=HX)
+    assert "Desenvolvedor Python" in client.get("/fila?view=aplicadas").text

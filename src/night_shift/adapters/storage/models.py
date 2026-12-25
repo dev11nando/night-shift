@@ -92,6 +92,10 @@ class Job(Base):
     content_hash: Mapped[str] = mapped_column(String(64), index=True)
     published_at: Mapped[datetime | None]
     collected_at: Mapped[datetime] = mapped_column(default=utcnow)
+    # Quando notamos que a vaga saiu do ar; volta a None se ela reaparecer.
+    closed_at: Mapped[datetime | None]
+    # Última conferência pelo link da vaga (só fontes cuja lista não é completa: Gupy).
+    open_checked_at: Mapped[datetime | None]
 
     company: Mapped[Company | None] = relationship(back_populates="jobs")
     score: Mapped["Score | None"] = relationship(back_populates="job")

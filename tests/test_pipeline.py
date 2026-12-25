@@ -263,3 +263,110 @@ def test_progress_is_written_while_running(pipeline):
         assert final.stage == "nota" and final.current_item is None
         assert final.budget_ends_at is not None
     assert pipeline.run_id is None
+
+
+# ------------------------------------------------------------------ vagas fechadas
+
+
+class Board(FakeSource):
+    """Fonte que devolve a lista completa da empresa."""
+
+    def __init__(self, postings, fail=False):
+        super().__init__("board", postings, fail)
+        self.board = (GOOD.source, GOOD.company_name)
+
+
+def titles(pipeline, view):
+    from night_shift.adapters.storage.review import ReviewRepository
+
+    with pipeline.sessions() as s:
+        return sorted(sc.job.title for sc in getattr(ReviewRepository(s), view)())
+
+
+def test_job_missing_from_the_board_leaves_the_queue_and_comes_back(pipeline):
+    full_run(pipeline, [Board([GOOD, OK])], FakeLLM())
+    assert titles(pipeline, "queue") == [GOOD.title, OK.title]
+
+    run = full_run(pipeline, [Board([GOOD])], FakeLLM())
+    assert run.stats["closed"] == 1
+    assert titles(pipeline, "queue") == [GOOD.title] and titles(pipeline, "closed") == [OK.title]
+
+    run = full_run(pipeline, [Board([GOOD, OK])], FakeLLM())
+    assert "closed" not in run.stats and titles(pipeline, "closed") == []
+    assert titles(pipeline, "queue") == [GOOD.title, OK.title], "reabriu com a mesma nota"
+
+
+@pytest.mark.parametrize("board", [Board([]), Board([], fail=True)])
+def test_empty_or_broken_board_closes_nothing(pipeline, board):
+    full_run(pipeline, [Board([GOOD])], FakeLLM())
+    full_run(pipeline, [board], FakeLLM())
+    assert titles(pipeline, "queue") == [GOOD.title] and titles(pipeline, "closed") == []
+
+
+def test_partial_source_and_other_companies_are_not_closed(pipeline):
+    other = posting(external_id="z", company_name="Outra", title="Dev Python Z")
+    full_run(pipeline, [FakeSource("busca", [OK, other]), Board([GOOD, OK])], FakeLLM())
+    full_run(pipeline, [FakeSource("busca", []), Board([GOOD, OK])], FakeLLM())
+    assert titles(pipeline, "closed") == []
+
+
+def test_repost_with_a_new_id_updates_the_link(pipeline):
+    from dataclasses import replace
+
+    full_run(pipeline, [Board([GOOD])], FakeLLM())
+    again = replace(GOOD, external_id="novo", url="https://example.com/novo")
+    run = full_run(pipeline, [Board([again])], FakeLLM())
+    assert run.stats["new"] == 0 and "closed" not in run.stats
+    with pipeline.sessions() as s:
+        [job] = s.scalars(select(Job))
+        assert (job.external_id, job.url, job.closed_at) == ("novo", again.url, None)
+
+
+class Checker:
+    source = GOOD.source
+
+    def __init__(self, closed=(), down=False):
+        self.closed, self.down, self.urls = closed, down, []
+
+    def is_open(self, url):
+        self.urls.append(url)
+        if self.down:
+            raise SourceError("fora do ar")
+        return url not in self.closed
+
+
+def test_check_open_removes_closed_jobs_before_the_llm(pipeline):
+    from dataclasses import replace
+
+    a, b = replace(GOOD, url="https://x/a"), replace(OK, url="https://x/b")
+    checker, llm = Checker(closed={"https://x/a"}), FakeLLM()
+
+    def run():
+        return pipeline.run(
+            [
+                lambda: pipeline.collect([FakeSource("busca", [a, b, SENIOR])], []),
+                lambda: pipeline.screen(HardFilter(PROFILE.preferences)),
+                lambda: pipeline.check_open(checker),
+                lambda: pipeline.embed_rank(BagOfWordsEmbedder(), CV_TEXT),
+                lambda: pipeline.llm_score(llm, PROFILE, CV_TEXT, top_n=5),
+            ]
+        )
+
+    assert run().stats["closed"] == 1
+    assert sorted(checker.urls) == ["https://x/a", "https://x/b"], "a cortada não é conferida"
+    assert len(llm.calls) == 1, "vaga fechada não gasta LLM"
+    run()
+    assert len(checker.urls) == 2, "conferida há menos de 12 h: não abre de novo"
+
+
+def test_check_open_gives_up_when_the_site_is_down(pipeline):
+    jobs = [posting(external_id=str(i), title=f"Dev Python {chr(65 + i)}") for i in range(8)]
+    checker = Checker(down=True)
+    run = pipeline.run(
+        [
+            lambda: pipeline.collect([FakeSource("busca", jobs)], []),
+            lambda: pipeline.screen(HardFilter(PROFILE.preferences)),
+            lambda: pipeline.check_open(checker),
+        ]
+    )
+    assert len(checker.urls) == 5 and len(run.errors) == 1 and "closed" not in run.stats

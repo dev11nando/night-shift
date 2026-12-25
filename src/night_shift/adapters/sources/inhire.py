@@ -33,6 +33,7 @@ class InHireSource:
     def __init__(self, http: PoliteClient, company: CompanyConfig) -> None:
         self.http, self.company = http, company
         self.name = f"inhire:{company.slug}"
+        self.board = (Source.INHIRE, company.name)
 
     def fetch(self) -> Iterator[JobPosting]:
         data = self.http.get_json(API_URL, headers={"X-Tenant": self.company.slug})

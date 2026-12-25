@@ -7,7 +7,12 @@ import pytest
 
 from night_shift.adapters.sources import build_sources
 from night_shift.adapters.sources.ats import AshbySource, GreenhouseSource, LeverSource
-from night_shift.adapters.sources.gupy import GupySource, company_name, parse_search_page
+from night_shift.adapters.sources.gupy import (
+    GupyChecker,
+    GupySource,
+    company_name,
+    parse_search_page,
+)
 from night_shift.adapters.sources.html_text import html_to_text
 from night_shift.adapters.sources.http import PoliteClient, make_client
 from night_shift.adapters.sources.inhire import InHireSource
@@ -194,6 +199,7 @@ def test_gupy_skips_talent_pool_and_other_sites_and_cleans_title():
         {**GUPY_JOB, "id": 1, "name": "13062036 - Dev Python", "type": "vacancy_legal_entity"},
         {**GUPY_JOB, "id": 2, "type": "vacancy_type_talent_pool"},
         {**GUPY_JOB, "id": 3, "jobUrl": "https://vaga-ja.com/x"},
+        {**GUPY_JOB, "id": 4, "jobUrl": "https://taking&140986&inactive.gupy.io/job/x"},
     ]
     [job] = GupySource(gupy_api(rows), ["python"]).fetch()
     assert job.title == "Dev Python" and job.contract is Contract.PJ
@@ -228,6 +234,38 @@ def test_gupy_company_name(page, subdomain, expected):
 def test_gupy_state_is_not_confused_with_the_city(city, state, expected):
     [job] = GupySource(gupy_api([{**GUPY_JOB, "city": city, "state": state}]), ["x"]).fetch()
     assert job.location == expected
+
+
+def gupy_job_page(status: str) -> httpx.Response:
+    data = {"props": {"pageProps": {"job": {"status": status}}}}
+    return httpx.Response(200, text=f'<script id="__NEXT_DATA__">{json.dumps(data)}</script>')
+
+
+@pytest.mark.parametrize(
+    ("response", "is_open"),
+    [
+        (gupy_job_page("published"), True),
+        (gupy_job_page("closed"), False),
+        (gupy_job_page("canceled"), False),
+        (gupy_job_page("frozen"), False),
+        (httpx.Response(404), False),
+        (httpx.Response(410), False),
+    ],
+)
+def test_gupy_checker_reads_the_official_status(response, is_open):
+    url = "https://acme.gupy.io/job/x"
+    assert GupyChecker(client_for({url: response})).is_open(url) is is_open
+
+
+@pytest.mark.parametrize("response", [httpx.Response(503), httpx.Response(200, text="<html>")])
+def test_gupy_checker_does_not_guess(response):
+    url = "https://acme.gupy.io/job/x"
+    with pytest.raises(SourceError):
+        GupyChecker(client_for({url: response})).is_open(url)
+
+
+def test_gupy_checker_inactive_company_is_closed_without_a_request():
+    assert GupyChecker(client_for({})).is_open("https://wk&1&inactive.gupy.io/job/x") is False
 
 
 def test_inhire_reads_only_the_list():

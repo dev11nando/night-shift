@@ -1,14 +1,14 @@
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from night_shift.adapters.storage.models import Application, Company, Job, Run, Score, utcnow
 from night_shift.config import CompanyConfig
 from night_shift.domain.enrich import enrich
-from night_shift.domain.enums import LINK_ONLY, ApplicationStatus, RunStatus
+from night_shift.domain.enums import LINK_ONLY, ApplicationStatus, RunStatus, Source
 from night_shift.domain.job import JobPosting
 
 
@@ -89,6 +89,53 @@ class JobRepository:
         )
         return True
 
+    def _in_play(self):
+        """Condição: passou no filtro e você ainda não decidiu."""
+        decided = select(Application.job_id).where(Application.status != ApplicationStatus.QUEUED)
+        passed = select(Score.job_id).where(Score.filter_reason.is_(None))
+        return Job.id.in_(passed) & Job.id.not_in(decided)
+
+    def sync_board(self, source: Source, company: str, postings: Sequence[JobPosting]) -> int:
+        """Compara as vagas guardadas de um board com a lista completa que ele devolveu agora.
+
+        Fora da lista = fechada; de volta à lista = reaberta. Vaga republicada com outro id
+        (mesmo conteúdo) passa a apontar para o anúncio novo. Lista vazia não fecha nada:
+        pode ser falha do site. Retorna quantas das que esperavam você fecharam."""
+        if not postings:
+            return 0
+        ids = {p.external_id for p in postings}
+        by_hash = {p.content_hash: p for p in postings}
+        in_play = set(self.s.scalars(select(Job.id).where(self._in_play())))
+        jobs = self.s.scalars(
+            select(Job).where(Job.source == source, Job.company_name == company)
+        ).all()
+        stored = {j.external_id for j in jobs}
+        closed = 0
+        for job in jobs:
+            repost = by_hash.get(job.content_hash)
+            if job.external_id not in ids and repost and repost.external_id not in stored:
+                stored.add(repost.external_id)
+                job.external_id, job.url = repost.external_id, repost.url
+            if job.external_id in ids:
+                job.closed_at = None
+            elif job.closed_at is None:
+                job.closed_at = utcnow()
+                closed += job.id in in_play
+        return closed
+
+    def to_check(self, source: Source, every: timedelta) -> Sequence[Job]:
+        """Vagas em jogo dessa fonte que não foram conferidas pelo link há ``every``."""
+        return self.s.scalars(
+            select(Job)
+            .where(
+                Job.source == source,
+                Job.closed_at.is_(None),
+                self._in_play(),
+                or_(Job.open_checked_at.is_(None), Job.open_checked_at < utcnow() - every),
+            )
+            .order_by(Job.id)
+        ).all()
+
     def enrich_existing(self) -> int:
         """Reaplica ``enrich`` em vagas já gravadas (nível, contrato, salário). Retorna quantas
         mudaram. Útil depois de melhorar a extração."""
@@ -117,6 +164,7 @@ class JobRepository:
                 Score.filter_reason.is_(None),
                 Score.embed_similarity.is_(None),
                 Job.source.not_in(LINK_ONLY),
+                Job.closed_at.is_(None),
             )
         ).all()
 
@@ -125,7 +173,9 @@ class JobRepository:
         noites anteriores, que assim não se perdem)."""
         return self.s.scalars(
             select(Score)
+            .join(Score.job)
             .where(
+                Job.closed_at.is_(None),
                 Score.filter_reason.is_(None),
                 Score.embed_similarity.is_not(None),
                 Score.llm_score.is_(None),

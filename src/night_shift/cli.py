@@ -13,7 +13,7 @@ from night_shift.adapters.llm.claude_cli import ClaudeCLI, find_executable
 from night_shift.adapters.llm.ollama import OllamaEmbedder, OllamaLLM
 from night_shift.adapters.render.cv_pdf import page_count, render_cv_pdf, render_cv_pdf_info
 from night_shift.adapters.scheduler.windows_task import ON_DEMAND_TASK, WindowsTaskScheduler
-from night_shift.adapters.sources import build_sources
+from night_shift.adapters.sources import build_checkers, build_sources
 from night_shift.adapters.sources.ats import ATS_SOURCES
 from night_shift.adapters.sources.http import PoliteClient, make_client
 from night_shift.adapters.storage import db
@@ -241,6 +241,7 @@ def _collect_steps(paths: ProjectPaths, profile: Profile, pipeline: Pipeline):
     return [
         lambda: pipeline.collect(sources, companies),
         lambda: pipeline.screen(HardFilter(profile.preferences)),
+        *(lambda c=c: pipeline.check_open(c) for c in build_checkers(http)),
     ]
 
 

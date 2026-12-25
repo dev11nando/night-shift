@@ -66,6 +66,12 @@ def company_name(j: dict) -> str:
 _UF = {"sao paulo": "SP", "rio de janeiro": "RJ"}
 
 
+def _inactive(url: str) -> bool:
+    """Empresa que saiu da Gupy: a busca ainda lista a vaga, em ``x&123&inactive.gupy.io``, um
+    endereço que nem existe."""
+    return "&inactive." in (urlparse(url).hostname or "")
+
+
 def _location(j: dict) -> str | None:
     city, state = j.get("city") or "", j.get("state") or ""
     if not city:
@@ -114,6 +120,8 @@ class GupySource:
             for j in self._search(term):
                 job_id = str(j["id"])
                 host = urlparse(j["jobUrl"]).hostname or ""
+                if _inactive(j["jobUrl"]):
+                    continue
                 # O portal também lista vagas de outros sites; essas não são da Gupy.
                 if job_id in seen or not host.endswith("gupy.io") or j.get("type") in _SKIP_TYPES:
                     continue
@@ -135,3 +143,30 @@ class GupySource:
                         else None
                     ),
                 )
+
+
+class GupyChecker:
+    """A busca da Gupy não serve para saber o que fechou: não lista tudo e ainda mostra vaga
+    encerrada. A página da vaga traz o status oficial."""
+
+    source = Source.GUPY
+
+    def __init__(self, http: PoliteClient) -> None:
+        self.http = http
+
+    def is_open(self, url: str) -> bool:
+        if _inactive(url):
+            return False
+        try:
+            html = self.http.get(url).text
+        except SourceError as e:
+            response = getattr(e.__cause__, "response", None)
+            if response is not None and response.status_code in (404, 410):
+                return False
+            raise
+        m = _NEXT_DATA.search(html)
+        try:
+            status = json.loads(m.group(1))["props"]["pageProps"]["job"]["status"]
+        except (AttributeError, ValueError, KeyError, TypeError) as e:
+            raise SourceError("Gupy: a página da vaga mudou de formato") from e
+        return status == "published"  # closed, canceled e frozen não aceitam candidatura

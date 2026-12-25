@@ -42,6 +42,7 @@ class GreenhouseSource:
     def __init__(self, http: PoliteClient, company: CompanyConfig) -> None:
         self.http, self.company = http, company
         self.name = f"greenhouse:{company.slug}"
+        self.board = (Source.GREENHOUSE, company.name)
 
     def fetch(self) -> Iterator[JobPosting]:
         url = f"https://boards-api.greenhouse.io/v1/boards/{self.company.slug}/jobs"
@@ -65,6 +66,7 @@ class LeverSource:
     def __init__(self, http: PoliteClient, company: CompanyConfig) -> None:
         self.http, self.company = http, company
         self.name = f"lever:{company.slug}"
+        self.board = (Source.LEVER, company.name)
 
     def fetch(self) -> Iterator[JobPosting]:
         url = f"https://api.lever.co/v0/postings/{self.company.slug}"
@@ -103,6 +105,7 @@ class AshbySource:
     def __init__(self, http: PoliteClient, company: CompanyConfig) -> None:
         self.http, self.company = http, company
         self.name = f"ashby:{company.slug}"
+        self.board = (Source.ASHBY, company.name)
 
     def fetch(self) -> Iterator[JobPosting]:
         url = f"https://api.ashbyhq.com/posting-api/job-board/{self.company.slug}"

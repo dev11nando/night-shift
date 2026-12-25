@@ -47,10 +47,19 @@ from night_shift.domain.job import JobPosting
 from night_shift.domain.naming import stable_cv_name
 from night_shift.domain.stacks import DEFAULT_STACK
 from night_shift.domain.text import fold
-from night_shift.ports import Embedder, JobSource, LLMProvider, LLMUnavailable, SourceError
+from night_shift.ports import (
+    Embedder,
+    JobSource,
+    LLMProvider,
+    LLMUnavailable,
+    OpenChecker,
+    SourceError,
+)
 from night_shift.runtime.stop_flag import StopFlag
 
 EMBED_BATCH = 16
+CHECK_EVERY = timedelta(hours=12)  # de quanto em quanto tempo reabrimos o link de uma vaga
+MAX_CHECK_FAILURES = 5  # o site deve estar fora do ar; tenta na próxima rodada
 
 
 def per_stack[T](value: T | dict[str, T]) -> dict[str, T]:
@@ -157,9 +166,47 @@ class Pipeline:
             with self.sessions.begin() as s:
                 repo = JobRepository(s)
                 new = sum(repo.add_if_new(p, company_ids.get(p.company_name)) for p in postings)
+                board = getattr(source, "board", None)
+                closed = repo.sync_board(*board, postings) if board else 0
             self._count("collected", len(postings))
             self._count("new", new)
-            self.log(f"  {source.name}: {len(postings)} vagas, {new} novas")
+            if closed:
+                self._count("closed", closed)
+            gone = f", {closed} fechada(s)" if closed else ""
+            self.log(f"  {source.name}: {len(postings)} vagas, {new} novas{gone}")
+
+    def check_open(self, checker: OpenChecker) -> None:
+        """Abre o link das vagas que esperam nota ou decisão e tira as que já fecharam, antes
+        de gastar LLM com elas. Cada vaga é conferida no máximo a cada ``CHECK_EVERY``."""
+        with self.sessions() as s:
+            todo = [
+                (j.id, j.url, j.title)
+                for j in JobRepository(s).to_check(checker.source, CHECK_EVERY)
+            ]
+        if not todo:
+            return
+        self.log(f"vagas ainda abertas? ({checker.source}, {len(todo)})")
+        closed = failed = 0
+        for n, (job_id, url, title) in enumerate(todo, 1):
+            self._check_stop()
+            self._progress("coleta", f"conferindo [{n}/{len(todo)}] {title}")
+            try:
+                is_open = checker.is_open(url)
+            except SourceError as e:
+                failed += 1
+                if failed == MAX_CHECK_FAILURES:
+                    self._error(f"conferência de vagas abertas ({checker.source}): {e}")
+                    break
+                continue
+            with self.sessions.begin() as s:
+                job = s.get_one(Job, job_id)
+                job.open_checked_at = utcnow()
+                if not is_open:
+                    job.closed_at = utcnow()
+                    closed += 1
+        if closed:
+            self._count("closed", closed)
+        self.log(f"  {closed} fechada(s)" + (f", {failed} sem resposta" if failed else ""))
 
     def screen(self, hard_filter: HardFilter) -> None:
         self.log("filtro por regra")

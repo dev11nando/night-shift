@@ -21,6 +21,7 @@ class DocumentsRepository:
             .outerjoin(Application, Application.job_id == Job.id)
             .where(
                 Score.llm_score >= min_score,
+                Job.closed_at.is_(None),
                 or_(
                     Application.id.is_(None),
                     (Application.status == ApplicationStatus.QUEUED)

@@ -10,6 +10,7 @@
     {% if counts.links or view == 'conferir' %}<a href="/fila?view=conferir&q={{ q | urlencode }}" class="{{ 'active' if view == 'conferir' }}">Para conferir ({{ counts.links }})</a>{% endif %}
     <a href="/fila?view=aplicadas" class="{{ 'active' if view == 'aplicadas' }}">Aplicadas ({{ counts.applied }})</a>
     <a href="/fila?view=descartadas" class="{{ 'active' if view == 'descartadas' }}">Descartadas ({{ counts.discarded }})</a>
+    {% if counts.closed or view == 'fechadas' %}<a href="/fila?view=fechadas" class="{{ 'active' if view == 'fechadas' }}">Fechadas ({{ counts.closed }})</a>{% endif %}
   </div>
 </div>
 
@@ -22,6 +23,10 @@ ou descarte as que não quiser.</p>
 {{ auto_threshold }} ou algum alerta do LLM.</p>
 {% endif %}
 
+{% if view == 'fechadas' %}
+<p class="lane-help">Saíram do ar antes de você decidir. Se reaparecer no site da empresa, volta sozinha para a
+fila (menos as da Gupy). Já tinha se candidatado? Marque <b>Done</b> para ir para o Funil.</p>
+{% endif %}
 {% if view == 'conferir' %}
 <p class="lane-help">Vagas das empresas da sua lista que usam o InHire. Só título, local e link: o site deles
 restringe o uso do conteúdo por IA, então não há descrição nem nota. Abra a vaga e marque <b>Done</b> ou <b>Descartar</b>.</p>
@@ -80,7 +85,7 @@ restringe o uso do conteúdo por IA, então não há descrição nem nota. Abra 
     {% elif view == 'conferir' %}
       <p>{% if q %}Nenhuma vaga com “{{ q }}” aqui.{% else %}Nenhuma vaga para conferir.{% endif %}</p>
     {% else %}
-      <p>Nenhuma vaga {{ view }} ainda.</p>
+      <p>Nenhuma vaga {{ view[:-1] }} ainda.</p>
     {% endif %}
   </section>
 {% endfor %}

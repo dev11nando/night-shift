@@ -192,7 +192,7 @@ def create_app(
         request: Request,
         repo: Repo,
         view: Annotated[
-            str, Query(pattern="^(manual|auto|conferir|aplicadas|descartadas)$")
+            str, Query(pattern="^(manual|auto|conferir|aplicadas|descartadas|fechadas)$")
         ] = "manual",
         min_score: Annotated[int, Query(alias="min", ge=0, le=100)] = 0,
         stack: Annotated[str, Query(pattern="^(|python|ia|java)$")] = "",
@@ -205,6 +205,8 @@ def create_app(
             )
         elif view == "conferir":
             scores = repo.links(q)
+        elif view == "fechadas":
+            scores = repo.closed()
         else:
             scores = repo.decided(STATUS_VIEWS[view])
         return page(
