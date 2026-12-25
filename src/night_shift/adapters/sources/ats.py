@@ -1,10 +1,11 @@
-"""Job boards públicos de ATS: Greenhouse, Lever e Ashby. Um source por empresa."""
+"""Job boards públicos de ATS: Greenhouse, Lever e Ashby (e InHire). Um source por empresa."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
 from night_shift.adapters.sources.html_text import html_to_text
 from night_shift.adapters.sources.http import PoliteClient
+from night_shift.adapters.sources.inhire import InHireSource
 from night_shift.config import CompanyConfig
 from night_shift.domain.enums import Source, WorkModel
 from night_shift.domain.job import JobPosting
@@ -126,4 +127,9 @@ class AshbySource:
             )
 
 
-ATS_SOURCES = {"greenhouse": GreenhouseSource, "lever": LeverSource, "ashby": AshbySource}
+ATS_SOURCES = {
+    "greenhouse": GreenhouseSource,
+    "lever": LeverSource,
+    "ashby": AshbySource,
+    "inhire": InHireSource,
+}

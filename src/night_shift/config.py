@@ -74,7 +74,21 @@ class Preferences(BaseModel):
         },
         description="Níveis aceitos por stack; stack fora daqui usa `levels`.",
     )
-    gupy_search_terms: list[str] = ["python", "backend python", "desenvolvedor python", "fastapi"]
+    gupy_search_terms: list[str] = Field(
+        default=[
+            "python",
+            "backend",
+            "java",
+            "desenvolvedor",
+            "engenheiro de software",
+            "software engineer",
+            "inteligência artificial",
+            "engenheiro de ia",
+            "machine learning",
+            "llm",
+        ],
+        description="Buscas na Gupy; termos amplos, porque o filtro por regra corta o resto.",
+    )
 
 
 class AutomationConfig(BaseModel):
@@ -171,7 +185,7 @@ class Profile(BaseModel):
 
 # -------------------------------------------------------------- companies.yaml
 
-Ats = Literal["greenhouse", "lever", "ashby", "gupy", "outro"]
+Ats = Literal["greenhouse", "lever", "ashby", "inhire", "gupy", "outro"]
 
 
 class CompanyConfig(BaseModel):

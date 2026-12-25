@@ -7,6 +7,7 @@
     {% set keep = 'min=' ~ min_score ~ '&stack=' ~ stack ~ '&ordem=' ~ ordem ~ '&q=' ~ (q | urlencode) %}
     <a href="/fila?view=manual&{{ keep }}" class="{{ 'active' if view == 'manual' }}">Manual ({{ counts.manual }})</a>
     <a href="/fila?view=auto&{{ keep }}" class="{{ 'active' if view == 'auto' }}">Automática ({{ counts.auto }})</a>
+    {% if counts.links or view == 'conferir' %}<a href="/fila?view=conferir&q={{ q | urlencode }}" class="{{ 'active' if view == 'conferir' }}">Para conferir ({{ counts.links }})</a>{% endif %}
     <a href="/fila?view=aplicadas" class="{{ 'active' if view == 'aplicadas' }}">Aplicadas ({{ counts.applied }})</a>
     <a href="/fila?view=descartadas" class="{{ 'active' if view == 'descartadas' }}">Descartadas ({{ counts.discarded }})</a>
   </div>
@@ -21,7 +22,12 @@ ou descarte as que não quiser.</p>
 {{ auto_threshold }} ou algum alerta do LLM.</p>
 {% endif %}
 
-{% if view in ('manual', 'auto') %}
+{% if view == 'conferir' %}
+<p class="lane-help">Vagas das empresas da sua lista que usam o InHire. Só título, local e link: o site deles
+restringe o uso do conteúdo por IA, então não há descrição nem nota. Abra a vaga e marque <b>Done</b> ou <b>Descartar</b>.</p>
+{% endif %}
+
+{% if view in ('manual', 'auto', 'conferir') %}
 {# Filtra na hora: o htmx pede a página com os filtros e troca só a lista (#results). #}
 <form class="filter" method="get" action="/fila"
       hx-get="/fila" hx-target="#results" hx-select="#results" hx-swap="outerHTML"
@@ -30,6 +36,7 @@ ou descarte as que não quiser.</p>
   <label class="grow">Buscar
     <input type="search" name="q" value="{{ q }}" placeholder="cargo ou empresa" autocomplete="off">
   </label>
+  {% if view != 'conferir' %}
   <label>Ordem
     <select name="ordem">
       {% for value, label in (('nota', 'maior nota'), ('recentes', 'mais recentes'), ('empresa', 'empresa A–Z')) %}
@@ -51,11 +58,12 @@ ou descarte as que não quiser.</p>
       {% endfor %}
     </select>
   </label>
+  {% endif %}
 </form>
 {% endif %}
 
 <div id="results">
-{% if view in ('manual', 'auto') and (q or stack or min_score) %}
+{% if view in ('manual', 'auto', 'conferir') and (q or stack or min_score) %}
   <p class="muted result-count">{{ scores | length }} vaga{{ 's' if scores | length != 1 }}{% if q %} com “{{ q }}”{% endif %}</p>
 {% endif %}
 {% for sc in scores %}
@@ -69,6 +77,8 @@ ou descarte as que não quiser.</p>
         <p>Nada na fila {{ 'automática' if view == 'auto' else 'manual' }}{% if min_score %} com nota ≥ {{ min_score }}{% endif %}.</p>
         <p class="muted">As vagas entram aqui depois que o LLM dá nota (<code>night-shift run</code> ou <code>rank</code>).</p>
       {% endif %}
+    {% elif view == 'conferir' %}
+      <p>{% if q %}Nenhuma vaga com “{{ q }}” aqui.{% else %}Nenhuma vaga para conferir.{% endif %}</p>
     {% else %}
       <p>Nenhuma vaga {{ view }} ainda.</p>
     {% endif %}

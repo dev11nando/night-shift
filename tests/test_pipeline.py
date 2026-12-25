@@ -132,6 +132,38 @@ def test_same_job_in_two_sources_is_stored_once(pipeline):
     assert run.stats["new"] == 1
 
 
+def test_reposted_job_with_another_code_is_stored_once(pipeline):
+    reposts = [
+        posting(external_id=str(i), title=f"Backend Python Pleno - {13062000 + i}")
+        for i in range(5)
+    ]
+    run = full_run(pipeline, [FakeSource("gupy", reposts)], FakeLLM())
+    assert run.stats["new"] == 1
+
+
+def test_link_only_jobs_pass_the_filter_but_never_reach_the_llm(pipeline):
+    from night_shift.adapters.storage.review import ReviewRepository
+    from night_shift.domain.enums import ApplicationStatus, Source
+
+    link = posting(source=Source.INHIRE, external_id="l", title="Dev Backend", description="")
+    cut = posting(source=Source.INHIRE, external_id="m", title="Senior Backend", description="")
+    llm = FakeLLM()
+    full_run(pipeline, [FakeSource("inhire:x", [link, cut]), FakeSource("a", [GOOD])], llm)
+    assert len(llm.calls) == 1, "só a vaga com descrição recebe nota"
+
+    with pipeline.sessions.begin() as s:
+        repo = ReviewRepository(s)
+        [sc] = repo.links()
+        assert sc.job.title == "Dev Backend" and sc.llm_score is None
+        assert repo.links("outra") == [] and repo.counts().links == 1
+        repo.decide(sc.job_id, ApplicationStatus.APPLIED_MANUAL)
+    with pipeline.sessions() as s:
+        repo = ReviewRepository(s)
+        assert repo.links() == [] and repo.counts().applied == 1
+        [done] = repo.decided((ApplicationStatus.APPLIED_MANUAL,))
+        assert done.job.title == "Dev Backend", "aplicada sem nota também aparece no histórico"
+
+
 def test_top_n_limits_llm_calls_and_leftovers_wait(pipeline):
     llm = FakeLLM()
     full_run(pipeline, [FakeSource("a", [GOOD, OK, OFF])], llm, top_n=1)

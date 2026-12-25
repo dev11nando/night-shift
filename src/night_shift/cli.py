@@ -876,7 +876,7 @@ def cv_pdf() -> None:
 
 @companies_app.command("probe")
 def companies_probe(slugs: list[str]) -> None:
-    """Descobre em qual ATS (Greenhouse/Lever/Ashby) cada slug tem job board."""
+    """Descobre em qual ATS (Greenhouse/Lever/Ashby/InHire) cada slug tem job board."""
     http = PoliteClient(make_client(), min_interval=0.2)
     for slug in slugs:
         found = []

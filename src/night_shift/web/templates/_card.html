@@ -8,7 +8,7 @@
     <h3><a href="{{ j.url }}" target="_blank" rel="noopener">{{ j.title }}</a></h3>
     <p class="meta">
       <strong>{{ j.company_name }}</strong>
-      {% if j.stack %}<span class="tag stack stack-{{ j.stack }}">{{ {'python': 'Python', 'ia': 'IA', 'java': 'Java'}.get(j.stack, j.stack) }}</span>{% endif %}
+      {% if j.stack and j.description %}<span class="tag stack stack-{{ j.stack }}">{{ {'python': 'Python', 'ia': 'IA', 'java': 'Java'}.get(j.stack, j.stack) }}</span>{% endif %}
       {% if j.level %}<span class="tag">{{ j.level }}</span>{% endif %}
       {% if j.salary_min or j.salary_max %}<span class="tag money">{{ j.salary_min | brl }}{% if j.salary_max %} a {{ j.salary_max | brl }}{% endif %}</span>{% endif %}
       {% if sc.red_flags %}<span class="tag flag" title="{{ sc.red_flags | join(' · ') }}">{{ sc.red_flags | length }} alerta{{ 's' if sc.red_flags | length != 1 }}</span>{% endif %}
@@ -55,10 +55,14 @@
         <button class="btn ghost" type="button" onclick="copyText('letter-{{ j.id }}', this)">Copiar carta</button>
       </details>
       {% endif %}
+      {% if j.description %}
       <details>
         <summary>Descrição</summary>
         <div class="description">{{ j.description[:3000] }}{% if j.description | length > 3000 %}…{% endif %}</div>
       </details>
+      {% else %}
+      <p class="muted">Descrição só no site da empresa.</p>
+      {% endif %}
     </details>
   </div>
   <div class="actions">

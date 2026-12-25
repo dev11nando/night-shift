@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from night_shift.adapters.storage.models import Application, Company, Job, Run, Score, utcnow
 from night_shift.config import CompanyConfig
 from night_shift.domain.enrich import enrich
-from night_shift.domain.enums import ApplicationStatus, RunStatus
+from night_shift.domain.enums import LINK_ONLY, ApplicationStatus, RunStatus
 from night_shift.domain.job import JobPosting
 
 
@@ -111,7 +111,13 @@ class JobRepository:
 
     def needing_similarity(self) -> Sequence[Score]:
         return self.s.scalars(
-            select(Score).where(Score.filter_reason.is_(None), Score.embed_similarity.is_(None))
+            select(Score)
+            .join(Score.job)
+            .where(
+                Score.filter_reason.is_(None),
+                Score.embed_similarity.is_(None),
+                Job.source.not_in(LINK_ONLY),
+            )
         ).all()
 
     def top_unscored(self, n: int) -> Sequence[Score]:

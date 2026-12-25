@@ -32,17 +32,17 @@ class PoliteClient:
             time.sleep(self._min_interval - delta)
         self._last = time.monotonic()
 
-    def get(self, url: str, **params) -> httpx.Response:
+    def get(self, url: str, headers: dict | None = None, **params) -> httpx.Response:
         self._wait()
         try:
-            resp = self._client.get(url, params=params or None)
+            resp = self._client.get(url, params=params or None, headers=headers)
             resp.raise_for_status()
         except (httpx.HTTPError, ValueError) as e:  # ValueError: URL malformada
             raise SourceError(f"GET {url}: {e}") from e
         return resp
 
-    def get_json(self, url: str, **params):
+    def get_json(self, url: str, headers: dict | None = None, **params):
         try:
-            return self.get(url, **params).json()
+            return self.get(url, headers, **params).json()
         except ValueError as e:
             raise SourceError(f"GET {url}: resposta não é JSON") from e

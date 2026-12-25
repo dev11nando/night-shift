@@ -22,7 +22,7 @@ preferences:
     python: [junior, pleno]
     ia: [junior, pleno]
     java: [junior]                    # Java só júnior
-  gupy_search_terms: [python, backend python, desenvolvedor python, fastapi, engenheiro de software python]
+  gupy_search_terms: [python, backend, java, desenvolvedor, engenheiro de software, software engineer, inteligência artificial, engenheiro de ia, machine learning, llm]
 
 automation:
   enabled: false                      # kill switch de qualquer submissão

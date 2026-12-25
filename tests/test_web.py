@@ -463,3 +463,13 @@ def test_compact_card_and_shortcuts(client, seeded):
     assert 'data-key="d"' in html and 'data-key="x"' in html and 'data-key="a"' in html
     assert 'id="shortcuts"' in html and 'id="toasts"' in html and "app.js?v=" in html
     assert client.get("/static/app.js").status_code == 200
+
+
+def test_link_only_tab(client, sessions):
+    assert "Para conferir" not in client.get("/fila").text, "sem vaga assim, a aba não aparece"
+    with sessions.begin() as s:
+        add_job(s, "in", "Dev Backend Cora", source=Source.INHIRE).description = ""
+    html = client.get("/fila?view=conferir").text
+    assert "Para conferir (1)" in html and "Dev Backend Cora" in html
+    assert "Descrição só no site da empresa" in html and "1 vaga com" not in html
+    assert "Nenhuma vaga com" in client.get("/fila?view=conferir&q=xyz").text
