@@ -40,6 +40,7 @@ from night_shift.web.api import build_api
 from night_shift.web.extension_api import build_extension_api
 from night_shift.web.frontend import DIST, NOT_BUILT
 from night_shift.web.live import live_context
+from night_shift.web.messages_api import build_messages_api
 from night_shift.web.profile_api import build_profile_api
 from night_shift.web.tracking_api import build_tracking_api
 
@@ -180,6 +181,7 @@ def create_app(
         )
     )
     app.include_router(build_tracking_api(sessions))
+    app.include_router(build_messages_api(sessions, cv_dir))
     app.include_router(
         build_profile_api(
             sessions,

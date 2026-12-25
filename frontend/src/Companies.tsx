@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { api, type CompanyRow } from "./api";
+import { api, type CompanyRow, type MessageView } from "./api";
 import { scoreClass } from "./Desk";
 import { day, safeUrl, STATUS } from "./format";
 import { useKeys } from "./keys";
@@ -70,6 +70,11 @@ export function Companies({ selected }: { selected: number | null }) {
   );
 }
 
+function messageView(m: { status: string; to: string | null }): MessageView {
+  if (m.status === "draft") return m.to ? "prontas" : "sem-email";
+  return m.status === "discarded" ? "descartadas" : "enviadas";
+}
+
 function Out({ url, label }: { url: string | null; label: string }) {
   const safe = url && safeUrl(url);
   return safe ? (
@@ -127,9 +132,7 @@ function Company({ id }: { id: number }) {
         <ul className="plain">
           {c.messages.map((m) => (
             <li key={m.id}>
-              <a href={`/outreach?view=${m.status === "draft" ? (m.to ? "com-email" : "sem-email") : "enviadas"}`}>
-                {m.subject}
-              </a>
+              <a href={`#/mensagens/${messageView(m)}/${m.id}`}>{m.subject}</a>
               <span className="muted">
                 {STATUS[m.status]}, {day(m.sent_at ?? m.created_at)}
               </span>

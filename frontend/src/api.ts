@@ -118,6 +118,36 @@ export interface Engine {
   }[];
 }
 
+export type MessageView = "prontas" | "sem-email" | "enviadas" | "descartadas";
+export type MessageAction = "sent" | "discard" | "replied" | "undo";
+
+export interface MessageText {
+  to: string;
+  subject: string;
+  body: string;
+}
+
+export interface Message {
+  id: number;
+  company_id: number;
+  company: string;
+  about: string | null;
+  to: string | null;
+  contact_source: string | null;
+  linkedin_url: string;
+  subject: string;
+  body: string;
+  status: string;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export interface MessagesData {
+  items: Message[];
+  counts: Record<MessageView, number>;
+  cv_name: string | null;
+}
+
 export type Stage = "aplicadas" | "resposta" | "entrevista" | "proposta" | "recusadas";
 
 export interface BoardCard {
@@ -231,6 +261,9 @@ export const api = {
   profile: () => call<Profile>("/profile"),
   savePreferences: (p: Preferences) =>
     call<{ preferences: Preferences; back: number; cut: number }>("/profile/preferences", p),
+  messages: (view: MessageView) => call<MessagesData>(`/messages?view=${view}`),
+  editMessage: (id: number, m: MessageText) => call<Message>(`/messages/${id}`, m),
+  decideMessage: (id: number, action: MessageAction) => call<Message>(`/messages/${id}/decision`, { action }),
   engine: () => call<Engine>("/engine"),
   board: () => call<BoardData>("/board"),
   tracking: (id: number) => call<Tracking>(`/jobs/${id}/tracking`),

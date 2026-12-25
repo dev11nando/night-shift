@@ -151,3 +151,4 @@ textarea { font: inherit; color: inherit; background: var(--surface); border: 1p
 .run details { flex-basis: 100%; }
 .run summary { margin-top: 0; }
 @media (max-width: 760px) { .answer { grid-template-columns: minmax(0, 1fr); } }
+.message { min-height: 20rem; line-height: 1.55; }

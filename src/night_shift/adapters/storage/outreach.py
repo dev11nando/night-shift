@@ -129,6 +129,23 @@ class OutreachRepository:
         rows = self.s.execute(select(Outreach.status, func.count()).group_by(Outreach.status)).all()
         return {str(status): n for status, n in rows}
 
+    def undo(self, row: Outreach) -> None:
+        """Volta um passo: "responderam" volta a enviada (com a data do envio); enviada e
+        descartada voltam a rascunho."""
+        if row.status is OutreachStatus.REPLIED:
+            row.status = OutreachStatus.SENT
+        else:
+            row.status, row.sent_at = OutreachStatus.DRAFT, None
+        self.s.flush()
+        # O último contato passa a ser o de outra mensagem enviada, se houver.
+        row.company.last_contacted_at = self.s.scalar(
+            select(func.max(Outreach.sent_at)).where(
+                Outreach.company_id == row.company_id,
+                Outreach.status.in_([OutreachStatus.SENT, OutreachStatus.REPLIED]),
+            )
+        )
+        self.s.flush()
+
     def set_status(self, outreach_id: int, status: OutreachStatus) -> Outreach:
         row = self.s.get_one(Outreach, outreach_id)
         row.status = status
