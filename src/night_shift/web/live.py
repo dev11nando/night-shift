@@ -20,6 +20,7 @@ STAGES = [
 COUNTERS = [
     ("collected", "coletadas"),
     ("new", "novas"),
+    ("closed", "fecharam"),
     ("passed_filter", "passaram no filtro"),
     ("llm_scored", "com nota"),
     ("documents", "CV + carta"),

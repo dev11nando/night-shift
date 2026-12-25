@@ -23,6 +23,7 @@ class Source(StrEnum):
     LEVER = "lever"
     ASHBY = "ashby"
     GUPY = "gupy"
+    INHIRE = "inhire"
     PROGRAMATHOR = "programathor"
     LINKEDIN_ALERTS = "linkedin_alerts"
 
@@ -41,8 +42,14 @@ SOURCE_RISK: dict[Source, RiskLevel] = {
     Source.ASHBY: RiskLevel.LOW,
     Source.PROGRAMATHOR: RiskLevel.MEDIUM,
     Source.GUPY: RiskLevel.MEDIUM,
+    Source.INHIRE: RiskLevel.MEDIUM,
     Source.LINKEDIN_ALERTS: RiskLevel.HIGH,
 }
+
+
+# Fontes de que guardamos só título, local e link (ver adapters/sources/inhire.py): sem
+# descrição não há o que comparar, então pulam similaridade e nota do LLM.
+LINK_ONLY = frozenset({Source.INHIRE})
 
 
 class ApplicationStatus(StrEnum):

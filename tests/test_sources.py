@@ -7,11 +7,17 @@ import pytest
 
 from night_shift.adapters.sources import build_sources
 from night_shift.adapters.sources.ats import AshbySource, GreenhouseSource, LeverSource
-from night_shift.adapters.sources.gupy import GupySource, parse_search_page
+from night_shift.adapters.sources.gupy import (
+    GupyChecker,
+    GupySource,
+    company_name,
+    parse_search_page,
+)
 from night_shift.adapters.sources.html_text import html_to_text
 from night_shift.adapters.sources.http import PoliteClient, make_client
+from night_shift.adapters.sources.inhire import InHireSource
 from night_shift.config import CompanyConfig, Preferences
-from night_shift.domain.enums import Source, WorkModel
+from night_shift.domain.enums import Contract, Source, WorkModel
 from night_shift.ports import SourceError
 
 GREENHOUSE = {
@@ -153,7 +159,7 @@ def test_ashby_skips_unlisted():
     assert job.url == "https://jobs.ashbyhq.com/acme/34413f8d"
 
 
-def test_gupy_dedupes_across_terms_and_uses_subdomain_as_company():
+def test_gupy_falls_back_to_the_search_page_and_dedupes_across_terms():
     http = client_for(
         {"https://portal.gupy.io/job-search/": httpx.Response(200, text=gupy_html([GUPY_JOB]))}
     )
@@ -164,6 +170,131 @@ def test_gupy_dedupes_across_terms_and_uses_subdomain_as_company():
     assert jobs[0].description == "Python e Django"
     assert jobs[0].work_model is WorkModel.REMOTO
     assert jobs[0].location is None
+
+
+def gupy_api(rows: list[dict], calls: list | None = None) -> PoliteClient:
+    """API da Gupy falsa: respeita ``limit`` e ``offset``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/job-search/jobs", "com a API no ar, não lê a página"
+        q = request.url.params
+        if calls is not None:
+            calls.append((q["jobName"], int(q["offset"])))
+        start = int(q["offset"])
+        return httpx.Response(200, json={"data": rows[start : start + int(q["limit"])]})
+
+    return PoliteClient(make_client(httpx.MockTransport(handler)), min_interval=0)
+
+
+def test_gupy_api_reads_every_page_until_a_short_one():
+    rows = [{**GUPY_JOB, "id": i} for i in range(250)]
+    calls: list = []
+    jobs = list(GupySource(gupy_api(rows, calls), ["python"]).fetch())
+    assert len(jobs) == 250
+    assert calls == [("python", 0), ("python", 100), ("python", 200)]
+
+
+def test_gupy_skips_talent_pool_and_other_sites_and_cleans_title():
+    rows = [
+        {**GUPY_JOB, "id": 1, "name": "13062036 - Dev Python", "type": "vacancy_legal_entity"},
+        {**GUPY_JOB, "id": 2, "type": "vacancy_type_talent_pool"},
+        {**GUPY_JOB, "id": 3, "jobUrl": "https://vaga-ja.com/x"},
+        {**GUPY_JOB, "id": 4, "jobUrl": "https://taking&140986&inactive.gupy.io/job/x"},
+    ]
+    [job] = GupySource(gupy_api(rows), ["python"]).fetch()
+    assert job.title == "Dev Python" and job.contract is Contract.PJ
+
+
+@pytest.mark.parametrize(
+    ("page", "subdomain", "expected"),
+    [
+        ("Itaú Unibanco", "vemproitau", "Itaú Unibanco"),
+        ("Asaas", "asaas", "Asaas"),
+        ("Somos BHS 💚", "bhs", "Somos BHS"),
+        ("ADMINISTRADOR DE REDES", "vagasstefanini", "vagasstefanini"),
+        ("Account Manager Jr", "taking&140986&inactive", "taking"),
+        (None, "acme", "acme"),
+    ],
+)
+def test_gupy_company_name(page, subdomain, expected):
+    job = {"careerPageName": page, "jobUrl": f"https://{subdomain}.gupy.io/job/x"}
+    assert company_name(job) == expected
+
+
+@pytest.mark.parametrize(
+    ("city", "state", "expected"),
+    [
+        ("São Paulo", "São Paulo", "São Paulo, SP"),
+        ("Campinas", "São Paulo", "Campinas, SP"),
+        ("Sp", "São Paulo", "São Paulo, SP"),
+        ("Recife", "Pernambuco", "Recife, Pernambuco"),
+        ("", "", None),
+    ],
+)
+def test_gupy_state_is_not_confused_with_the_city(city, state, expected):
+    [job] = GupySource(gupy_api([{**GUPY_JOB, "city": city, "state": state}]), ["x"]).fetch()
+    assert job.location == expected
+
+
+def gupy_job_page(status: str) -> httpx.Response:
+    data = {"props": {"pageProps": {"job": {"status": status}}}}
+    return httpx.Response(200, text=f'<script id="__NEXT_DATA__">{json.dumps(data)}</script>')
+
+
+@pytest.mark.parametrize(
+    ("response", "is_open"),
+    [
+        (gupy_job_page("published"), True),
+        (gupy_job_page("closed"), False),
+        (gupy_job_page("canceled"), False),
+        (gupy_job_page("frozen"), False),
+        (httpx.Response(404), False),
+        (httpx.Response(410), False),
+    ],
+)
+def test_gupy_checker_reads_the_official_status(response, is_open):
+    url = "https://acme.gupy.io/job/x"
+    assert GupyChecker(client_for({url: response})).is_open(url) is is_open
+
+
+@pytest.mark.parametrize("response", [httpx.Response(503), httpx.Response(200, text="<html>")])
+def test_gupy_checker_does_not_guess(response):
+    url = "https://acme.gupy.io/job/x"
+    with pytest.raises(SourceError):
+        GupyChecker(client_for({url: response})).is_open(url)
+
+
+def test_gupy_checker_inactive_company_is_closed_without_a_request():
+    assert GupyChecker(client_for({})).is_open("https://wk&1&inactive.gupy.io/job/x") is False
+
+
+def test_inhire_reads_only_the_list():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((str(request.url), request.headers.get("X-Tenant")))
+        row = {
+            "jobId": "abc",
+            "displayName": " Pessoa  Desenvolvedora Backend ",
+            "status": "published",
+            "workplaceType": "On-site",
+            "location": "São Paulo, SP, BR",
+        }
+        return httpx.Response(200, json={"jobsPage": [row, {**row, "status": "closed"}]})
+
+    http = PoliteClient(make_client(httpx.MockTransport(handler)), min_interval=0)
+    [job] = InHireSource(http, CompanyConfig(name="Cora", ats="inhire", slug="cora")).fetch()
+    assert seen == [("https://api.inhire.app/job-posts/public/pages", "cora")]
+    assert job.source is Source.INHIRE and job.company_name == "Cora"
+    assert job.title == "Pessoa Desenvolvedora Backend" and job.description == ""
+    assert job.url == "https://cora.inhire.app/vagas/abc/pessoa-desenvolvedora-backend"
+    assert job.work_model is WorkModel.PRESENCIAL
+
+
+def test_inhire_unexpected_format_is_a_source_error():
+    http = client_for({"https://api.inhire.app/": httpx.Response(200, json={"x": 1})})
+    with pytest.raises(SourceError, match="InHire"):
+        list(InHireSource(http, ACME).fetch())
 
 
 def test_gupy_layout_change_is_a_source_error():

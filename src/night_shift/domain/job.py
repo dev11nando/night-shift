@@ -27,7 +27,9 @@ class JobPosting:
 
     @property
     def content_hash(self) -> str:
-        """Mesma vaga publicada em duas fontes gera o mesmo hash."""
-        raw = f"{self.company_name} {self.title} {self.description[:2000]}"
+        """Mesma vaga publicada em duas fontes gera o mesmo hash, e também a mesma vaga
+        republicada só com outro código no título ("Dev Kotlin - 13062036")."""
+        title = re.sub(r"\d{4,}", " ", self.title)
+        raw = f"{self.company_name} {title} {self.description[:2000]}"
         norm = re.sub(r"\W+", " ", raw.casefold()).strip()
         return hashlib.sha256(norm.encode()).hexdigest()

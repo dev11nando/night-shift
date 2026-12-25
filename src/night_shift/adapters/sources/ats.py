@@ -1,10 +1,11 @@
-"""Job boards públicos de ATS: Greenhouse, Lever e Ashby. Um source por empresa."""
+"""Job boards públicos de ATS: Greenhouse, Lever e Ashby (e InHire). Um source por empresa."""
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
 from night_shift.adapters.sources.html_text import html_to_text
 from night_shift.adapters.sources.http import PoliteClient
+from night_shift.adapters.sources.inhire import InHireSource
 from night_shift.config import CompanyConfig
 from night_shift.domain.enums import Source, WorkModel
 from night_shift.domain.job import JobPosting
@@ -41,6 +42,7 @@ class GreenhouseSource:
     def __init__(self, http: PoliteClient, company: CompanyConfig) -> None:
         self.http, self.company = http, company
         self.name = f"greenhouse:{company.slug}"
+        self.board = (Source.GREENHOUSE, company.name)
 
     def fetch(self) -> Iterator[JobPosting]:
         url = f"https://boards-api.greenhouse.io/v1/boards/{self.company.slug}/jobs"
@@ -64,6 +66,7 @@ class LeverSource:
     def __init__(self, http: PoliteClient, company: CompanyConfig) -> None:
         self.http, self.company = http, company
         self.name = f"lever:{company.slug}"
+        self.board = (Source.LEVER, company.name)
 
     def fetch(self) -> Iterator[JobPosting]:
         url = f"https://api.lever.co/v0/postings/{self.company.slug}"
@@ -102,6 +105,7 @@ class AshbySource:
     def __init__(self, http: PoliteClient, company: CompanyConfig) -> None:
         self.http, self.company = http, company
         self.name = f"ashby:{company.slug}"
+        self.board = (Source.ASHBY, company.name)
 
     def fetch(self) -> Iterator[JobPosting]:
         url = f"https://api.ashbyhq.com/posting-api/job-board/{self.company.slug}"
@@ -126,4 +130,9 @@ class AshbySource:
             )
 
 
-ATS_SOURCES = {"greenhouse": GreenhouseSource, "lever": LeverSource, "ashby": AshbySource}
+ATS_SOURCES = {
+    "greenhouse": GreenhouseSource,
+    "lever": LeverSource,
+    "ashby": AshbySource,
+    "inhire": InHireSource,
+}

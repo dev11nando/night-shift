@@ -191,7 +191,9 @@ def create_app(
     def fila(
         request: Request,
         repo: Repo,
-        view: Annotated[str, Query(pattern="^(manual|auto|aplicadas|descartadas)$")] = "manual",
+        view: Annotated[
+            str, Query(pattern="^(manual|auto|conferir|aplicadas|descartadas|fechadas)$")
+        ] = "manual",
         min_score: Annotated[int, Query(alias="min", ge=0, le=100)] = 0,
         stack: Annotated[str, Query(pattern="^(|python|ia|java)$")] = "",
         q: Annotated[str, Query(max_length=100)] = "",
@@ -201,6 +203,10 @@ def create_app(
             scores = repo.queue(
                 LANE_VIEWS[view], min_score, stack=stack or None, search=q, order=ordem
             )
+        elif view == "conferir":
+            scores = repo.links(q)
+        elif view == "fechadas":
+            scores = repo.closed()
         else:
             scores = repo.decided(STATUS_VIEWS[view])
         return page(

@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from night_shift.adapters.storage.models import Application, Job, Run, Score, utcnow
-from night_shift.domain.enums import SOURCE_RISK, ApplicationStatus, Contract, Level
+from night_shift.domain.enums import LINK_ONLY, SOURCE_RISK, ApplicationStatus, Contract, Level
 from night_shift.domain.lanes import Lane, lane_for
 from night_shift.domain.text import fold
 
@@ -23,6 +23,8 @@ class QueueCounts:
     manual: int
     applied: int
     discarded: int
+    links: int = 0  # vagas só com link, sem nota (aba "Para conferir")
+    closed: int = 0  # saíram do ar antes de você decidir (aba "Fechadas")
 
     @property
     def queued(self) -> int:
@@ -58,6 +60,7 @@ class ReviewRepository:
     def _pending(self, min_score: int = 0) -> Sequence[Score]:
         q = self._scored().where(
             Score.llm_score >= min_score,
+            Job.closed_at.is_(None),
             or_(Application.id.is_(None), Application.status == ApplicationStatus.QUEUED),
         )
         return (
@@ -96,6 +99,46 @@ class ReviewRepository:
             pending.sort(key=lambda sc: (fold(sc.job.company_name), -(sc.llm_score or 0)))
         return pending[:limit]
 
+    def links(self, search: str = "") -> list[Score]:
+        """Vagas de fontes só com link (InHire) que passaram no filtro e esperam decisão, por
+        empresa. Sem nota do LLM: você abre e decide."""
+        q = (
+            select(Score)
+            .join(Score.job)
+            .outerjoin(Application, Application.job_id == Job.id)
+            .options(joinedload(Score.job).joinedload(Job.application))
+            .where(
+                Job.source.in_(LINK_ONLY),
+                Job.closed_at.is_(None),
+                Score.filter_reason.is_(None),
+                or_(Application.id.is_(None), Application.status == ApplicationStatus.QUEUED),
+            )
+            .order_by(Job.company_name, Job.title)
+        )
+        terms = fold(search).split()
+        return [
+            sc
+            for sc in self.s.scalars(q).unique()
+            if all(t in fold(f"{sc.job.title} {sc.job.company_name}") for t in terms)
+        ]
+
+    def closed(self, limit: int = 100) -> Sequence[Score]:
+        """Vagas que passaram no filtro e saíram do ar antes de você decidir, as que fecharam
+        por último primeiro."""
+        q = (
+            select(Score)
+            .join(Score.job)
+            .outerjoin(Application, Application.job_id == Job.id)
+            .options(joinedload(Score.job).joinedload(Job.application))
+            .where(
+                Job.closed_at.is_not(None),
+                Score.filter_reason.is_(None),
+                or_(Application.id.is_(None), Application.status == ApplicationStatus.QUEUED),
+            )
+            .order_by(Job.closed_at.desc(), Score.llm_score.desc())
+        )
+        return self.s.scalars(q.limit(limit)).unique().all()
+
     def fresh_best(self, days: int = 7, limit: int = 5) -> list[Score]:
         """Melhores vagas da fila que receberam nota nos últimos ``days`` dias."""
         since = utcnow() - timedelta(days=days)
@@ -117,7 +160,13 @@ class ReviewRepository:
         )
 
     def decided(self, statuses: tuple[ApplicationStatus, ...], limit: int = 100) -> Sequence[Score]:
-        q = self._scored().where(Application.status.in_(statuses))
+        q = (
+            select(Score)
+            .join(Score.job)
+            .join(Application, Application.job_id == Job.id)
+            .options(joinedload(Score.job).joinedload(Job.application))
+            .where(Application.status.in_(statuses))
+        )
         return self.s.scalars(q.order_by(Application.updated_at.desc()).limit(limit)).unique().all()
 
     def counts(self) -> QueueCounts:
@@ -133,6 +182,8 @@ class ReviewRepository:
             applied=by_status.get(ApplicationStatus.APPLIED_MANUAL, 0)
             + by_status.get(ApplicationStatus.AUTO_APPLIED, 0),
             discarded=by_status.get(ApplicationStatus.DISCARDED, 0),
+            links=len(self.links()),
+            closed=len(self.closed(limit=10_000)),
         )
 
     def decide(self, job_id: int, status: ApplicationStatus) -> Score:

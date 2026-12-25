@@ -76,7 +76,8 @@ Hexagonal (ports & adapters), igual ao que uso no trabalho. O domínio não conh
 |---|---|---|---|---|
 | Greenhouse / Lever / Ashby | API pública do job board da empresa | Formulário padrão, **mas com captcha** | **Baixo** | Aplicação assistida se score ≥ limiar |
 | Programathor | Página/listagem pública | Simples, mas com login | **Médio** | Fila (auto depois, se estável) |
-| Gupy | `__NEXT_DATA__` da busca do portal (a API antiga dá 404); ~12 vagas por termo | Login + perguntas por vaga | **Médio** | Fila, com respostas pré-preenchidas |
+| InHire | API pública da lista de vagas de cada empresa (só título, local e link) | Formulário da empresa | **Médio** | Aba "Para conferir", sem nota |
+| Gupy | API de busca do próprio portal, paginada (reserva: `__NEXT_DATA__` da página) | Login + perguntas por vaga | **Médio** | Fila, com respostas pré-preenchidas |
 | LinkedIn | E-mails de alerta no Gmail (não toca no site) | — | **Alto** | Só fila |
 | GeekHunter | — | Modelo invertido (empresa procura) | — | Lembrete para manter o perfil |
 
@@ -279,7 +280,8 @@ e a execução ficou registrada como `stopped`.
 
 - [ ] Qual modelo local exatamente (benchmark com 20 vagas rotuladas).
 - [ ] Limiar de score para auto-apply (começar alto, ~85).
-- [x] Endpoint da Gupy: API antiga morreu; lemos a página de busca (`robots.txt` libera). Sem paginação.
+- [x] Endpoint da Gupy: API antiga morreu; lemos a página de busca (`robots.txt` libera). Desde 25/12/2026, a API nova do portal (`/api/job-search/jobs`), com paginação; a página ficou de reserva.
+- [x] InHire (25/12/2026): o `robots.txt` libera busca (links e trechos curtos) e pede que IA use o conteúdo só como referência. Por isso não baixamos a descrição nem mandamos essas vagas ao LLM.
 - [x] Lista inicial de empresas com ATS público: 16 em `config/companies.example.yaml`.
 - [ ] Idioma da carta e do CV para vagas em inglês (ter CV mestre bilíngue?).
 

@@ -15,6 +15,8 @@ DEFAULT_OFF_PROFILE = [
     "internship",
     "trainee",
     "aprendiz",
+    "banco de talentos",
+    "talent pool",
     "sales",
     "vendas",
     "comercial",
@@ -73,7 +75,8 @@ class HardFilter:
             suffix = f" para {job.stack}" if job.stack in self.prefs.stack_levels else ""
             return FilterResult(False, f"nível {level}{suffix}")
 
-        if self.prefs.keywords:
+        # Fonte só com link (InHire) não tem descrição: decide pelo título.
+        if self.prefs.keywords and job.description:
             blob = f"{title}\n{job.description}"
             if not any(contains_term(blob, k) for k in self.prefs.keywords):
                 return FilterResult(False, "nenhuma keyword da stack")

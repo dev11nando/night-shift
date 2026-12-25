@@ -67,7 +67,7 @@
     <li>
       <span class="muted">{{ (a.applied_at or a.updated_at) | local_dt }}</span>
       <a href="{{ a.job.url }}" target="_blank" rel="noopener">{{ a.job.title }}</a>
-      <span class="muted">{{ a.job.company_name }}</span>
+      <span class="muted">{{ a.job.company_name }}{% if a.job.closed_at %} · a vaga já saiu do ar{% endif %}</span>
     </li>
   {% endfor %}
   </ul>
