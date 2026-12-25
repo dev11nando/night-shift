@@ -64,6 +64,60 @@ export interface RunState {
   awaiting_score: number;
 }
 
+export interface Answers {
+  topics: {
+    key: string;
+    label: string;
+    help: string;
+    options: { value: string; label: string }[] | null;
+    value: string;
+    known: string;
+  }[];
+  specific: { key: string; label: string; value: string }[];
+}
+
+export interface SalaryTarget {
+  clt_min: number;
+  pj_min: number | null;
+}
+
+export interface Preferences {
+  levels: string[];
+  work_models: string[];
+  contracts: string[];
+  locations: string[];
+  salary: Record<string, SalaryTarget>;
+  title_keywords: string[];
+  keywords: string[];
+  blocked_keywords: string[];
+  stack_levels: Record<string, string[]>;
+  gupy_search_terms: string[];
+}
+
+export interface Profile {
+  name: string;
+  preferences: Preferences;
+  cvs: { stack: string; lang: string; name: string }[];
+}
+
+export interface Engine {
+  running: boolean;
+  item: string | null;
+  stages: { label: string; state: "done" | "active" | "todo" }[];
+  elapsed: string | null;
+  remaining: string | null;
+  log: string[];
+  recent: JobRow[];
+  history: {
+    id: number;
+    started_at: string;
+    finished_at: string | null;
+    status: string;
+    counters: Record<string, number>;
+    errors: string[];
+  }[];
+}
+
 export type Stage = "aplicadas" | "resposta" | "entrevista" | "proposta" | "recusadas";
 
 export interface BoardCard {
@@ -166,13 +220,18 @@ export const api = {
   form: (id: number) => call<FormRow[]>(`/jobs/${id}/form`),
   decide: (id: number, action: Action, until?: string) =>
     call<Counts>(`/jobs/${id}/decision`, { action, until: until ?? null }),
-  answer: (row: FormRow, value: string) =>
+  answer: (row: Pick<FormRow, "key" | "label"> & { topic?: string | null }, value: string) =>
     call<{ message: string }>("/answers", {
       key: row.key,
       label: row.label,
       topic: row.topic ?? "",
       value,
     }),
+  answers: () => call<Answers>("/answers"),
+  profile: () => call<Profile>("/profile"),
+  savePreferences: (p: Preferences) =>
+    call<{ preferences: Preferences; back: number; cut: number }>("/profile/preferences", p),
+  engine: () => call<Engine>("/engine"),
   board: () => call<BoardData>("/board"),
   tracking: (id: number) => call<Tracking>(`/jobs/${id}/tracking`),
   move: (id: number, to: Stage) => call<Tracking>(`/jobs/${id}/stage`, { to }),

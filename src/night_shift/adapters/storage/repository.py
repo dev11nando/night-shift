@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta
 
@@ -9,6 +9,7 @@ from night_shift.adapters.storage.models import Application, Company, Job, Run, 
 from night_shift.config import CompanyConfig
 from night_shift.domain.enrich import enrich
 from night_shift.domain.enums import LINK_ONLY, ApplicationStatus, RunStatus, Source
+from night_shift.domain.filters import is_filter_reason
 from night_shift.domain.job import JobPosting
 
 
@@ -196,6 +197,25 @@ class JobRepository:
         for sc in cut:
             self.s.delete(sc)
         return len(cut)
+
+    def refilter(self, reason_for: Callable[[Job], str | None]) -> tuple[int, int]:
+        """Passa o filtro de novo nas vagas abertas e sem decisão, mantendo as notas.
+        Devolve (cortadas que voltaram, vagas que saíram)."""
+        decided = select(Application.job_id).where(Application.status != ApplicationStatus.QUEUED)
+        back = cut = 0
+        for score, job in self.s.execute(
+            select(Score, Job)
+            .join(Job, Score.job_id == Job.id)
+            .where(Job.closed_at.is_(None), Job.id.not_in(decided))
+        ):
+            if score.filter_reason and not is_filter_reason(score.filter_reason):
+                continue
+            reason = reason_for(job)
+            back += score.filter_reason is not None and reason is None
+            cut += score.filter_reason is None and reason is not None
+            score.filter_reason = reason
+        self.s.flush()
+        return back, cut
 
     def reset_llm_scores(self) -> int:
         """Apaga as notas do LLM de vagas ainda sem decisão, para reavaliar (ex.: depois de

@@ -2,7 +2,7 @@ import pytest
 
 from night_shift.config import Preferences
 from night_shift.domain.enums import Level, WorkModel
-from night_shift.domain.filters import HardFilter
+from night_shift.domain.filters import HardFilter, is_filter_reason
 from tests.factories import posting
 
 PREFS = Preferences(
@@ -44,6 +44,7 @@ def test_rejections_explain_why(overrides, reason_part):
     result = check(**overrides)
     assert not result.passed
     assert reason_part in result.reason
+    assert is_filter_reason(result.reason)  # senão, mudar as preferências não o reavalia
 
 
 def test_remote_ignores_location():

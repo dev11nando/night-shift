@@ -33,6 +33,12 @@ def _prefix(name: str, stack: str | None, lang: str) -> str:
     return f"cv_{person_slug(name)}_{STACK_CODE.get(stack or 'python', 1)}{LANG_CODE.get(lang, 1)}"
 
 
+def find_stable_cv(folder: Path, name: str, stack: str | None, lang: str) -> str | None:
+    """O CV fixo daquele tipo, se já foi gerado. Só olha: não cria nome nem apaga nada."""
+    found = sorted(folder.glob(f"{_prefix(name, stack, lang)}[0-9][0-9][0-9].pdf"))
+    return found[0].name if found else None
+
+
 def stable_cv_name(
     folder: Path, name: str, stack: str | None, lang: str, rng: random.Random | None = None
 ) -> str:

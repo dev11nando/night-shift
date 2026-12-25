@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Board } from "./Board";
 import { Companies } from "./Companies";
 import { Desk } from "./Desk";
+import { Engine } from "./Engine";
 import { useKeys } from "./keys";
+import { Profile } from "./Profile";
 import { RunBar } from "./RunBar";
 
 /** `undo` faz o aviso ganhar o botão Desfazer (tecla z). */
@@ -17,6 +19,14 @@ function useHash(): string {
   }, []);
   return hash.replace(/^#\/?/, "");
 }
+
+const TITLES: Record<string, string> = {
+  "": "Mesa",
+  candidaturas: "Candidaturas",
+  empresas: "Empresas",
+  perfil: "Meu perfil",
+  motor: "Motor",
+};
 
 export function App() {
   const [page = "", id] = useHash().split("/");
@@ -38,14 +48,13 @@ export function App() {
     return true;
   });
 
-  const known = page === "candidaturas" || page === "empresas" ? page : "";
+  const known = page in TITLES ? page : "";
   useEffect(() => {
-    const name = { "": "Mesa", candidaturas: "Candidaturas", empresas: "Empresas" }[known];
-    document.title = `${name} · night-shift`;
+    document.title = `${TITLES[known]} · night-shift`;
   }, [known]);
   const linkedJob = page === "vaga" && id ? Number(id) : null;
   const link = (to: string, label: ReactNode) => (
-    <a href={`#/${to}`} className={to === known ? "active" : ""} aria-current={to === known ? "page" : undefined}>
+    <a key={to} href={`#/${to}`} className={to === known ? "active" : ""} aria-current={to === known ? "page" : undefined}>
       {label}
     </a>
   );
@@ -56,13 +65,10 @@ export function App() {
           night-shift
         </a>
         <nav aria-label="Principal">
-          {link("", "Mesa")}
-          {link("candidaturas", "Candidaturas")}
-          {link("empresas", "Empresas")}
-          <a href="/">Hoje</a>
+          {Object.entries(TITLES).map(([to, label]) => link(to, label))}
           <a href="/outreach">Outreach</a>
-          <a href="/respostas">Respostas</a>
           <a href="/mercado">Mercado</a>
+          <a href="/">Painel antigo</a>
         </nav>
         <RunBar notify={notify} />
       </header>
@@ -71,6 +77,10 @@ export function App() {
         <Board notify={notify} open={id ? Number(id) : null} />
       ) : known === "empresas" ? (
         <Companies selected={id ? Number(id) : null} />
+      ) : known === "perfil" ? (
+        <Profile notify={notify} />
+      ) : known === "motor" ? (
+        <Engine />
       ) : (
         <Desk key={linkedJob ?? "mesa"} notify={notify} open={linkedJob} />
       )}

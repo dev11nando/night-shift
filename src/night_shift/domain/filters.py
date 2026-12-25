@@ -54,6 +54,22 @@ class FilterResult:
 PASS = FilterResult(True)
 
 
+_REASONS = (
+    "título fora do perfil",
+    "título bloqueado: ",
+    "nível ",
+    "nenhuma keyword",
+    "modelo ",
+    "local: ",
+)
+
+
+def is_filter_reason(reason: str) -> bool:
+    """O corte veio deste filtro? Um corte por outro motivo (ex.: página da empresa
+    desativada) não pode ser desfeito passando o filtro de novo."""
+    return reason.startswith(_REASONS)
+
+
 class HardFilter:
     def __init__(self, prefs: Preferences) -> None:
         self.prefs = prefs
