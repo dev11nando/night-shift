@@ -22,6 +22,7 @@ export interface JobRow {
 }
 
 export interface JobDetail extends JobRow {
+  company_id: number | null;
   url: string;
   rationale: string | null;
   red_flags: string[];
@@ -60,6 +61,71 @@ export interface RunState {
   finished_at: string | null;
   can_start: boolean;
   can_stop: boolean;
+  awaiting_score: number;
+}
+
+export type Stage = "aplicadas" | "resposta" | "entrevista" | "proposta" | "recusadas";
+
+export interface BoardCard {
+  job_id: number;
+  title: string;
+  company: string;
+  applied_at: string | null;
+  since: string;
+  closed: boolean;
+  notes: number;
+  next_action: string | null;
+  next_action_on: string | null;
+}
+
+export interface BoardData {
+  columns: { key: Stage; label: string; cards: BoardCard[] }[];
+  steps: { label: string; reached: number; rate: number | null }[];
+}
+
+export interface Tracking {
+  job_id: number;
+  title: string;
+  company: string;
+  company_id: number | null;
+  url: string;
+  closed: boolean;
+  stage: Stage;
+  applied_at: string | null;
+  events: { at: string; status: string }[];
+  notes: { id: number; at: string; text: string }[];
+  next_action: string | null;
+  next_action_on: string | null;
+}
+
+export interface CompanyRow {
+  id: number;
+  name: string;
+  sector: string | null;
+  open_jobs: number;
+  applications: number;
+  messages: number;
+}
+
+export interface CompanyDetail {
+  id: number;
+  name: string;
+  sector: string | null;
+  about: string | null;
+  website: string | null;
+  careers_url: string | null;
+  contact: string | null;
+  contact_source: string | null;
+  linkedin_url: string;
+  jobs: JobRow[];
+  messages: {
+    id: number;
+    subject: string;
+    status: string;
+    to: string | null;
+    created_at: string;
+    sent_at: string | null;
+  }[];
 }
 
 export interface Filters {
@@ -107,6 +173,17 @@ export const api = {
       topic: row.topic ?? "",
       value,
     }),
+  board: () => call<BoardData>("/board"),
+  tracking: (id: number) => call<Tracking>(`/jobs/${id}/tracking`),
+  move: (id: number, to: Stage) => call<Tracking>(`/jobs/${id}/stage`, { to }),
+  undoMove: (id: number, to: Stage) => call<Tracking>(`/jobs/${id}/stage/undo`, { to }),
+  addNote: (id: number, text: string) => call<Tracking>(`/jobs/${id}/notes`, { text }),
+  deleteNote: (id: number, note: number) =>
+    call<Tracking>(`/jobs/${id}/notes/${note}/delete`, {}),
+  setNext: (id: number, text: string, on: string | null) =>
+    call<Tracking>(`/jobs/${id}/next`, { text, on }),
+  companies: (q: string) => call<CompanyRow[]>(`/companies?${new URLSearchParams({ q })}`),
+  company: (id: number) => call<CompanyDetail>(`/companies/${id}`),
   run: () => call<RunState>("/run"),
   startRun: () => call<{ message: string }>("/run/start", {}),
   stopRun: () => call<{ message: string }>("/run/stop", {}),

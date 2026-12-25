@@ -116,6 +116,34 @@ class FunnelRepository:
         self.s.flush()
         return app
 
+    def undo_move(self, app: Application) -> bool:
+        """Volta à etapa anterior e tira a mudança do histórico: arrasto errado não pode
+        contar na conversão. False se não há para onde voltar."""
+        if len(app.events) < 2 or app.events[-1].status != app.status:
+            return False
+        wrong, before = app.events[-1], app.events[-2].status
+        if before not in FUNNEL_STATUSES:
+            return False
+        app.status = before  # também registra um evento, que sai junto
+        for event in app.events[app.events.index(wrong) :]:
+            app.events.remove(event)
+        self.s.flush()
+        return True
+
+    def application(self, job_id: int) -> Application | None:
+        return self.s.scalars(
+            select(Application)
+            .options(joinedload(Application.job))
+            .where(Application.job_id == job_id)
+        ).one_or_none()
+
+    def delete_note(self, job_id: int, note_id: int) -> None:
+        note = self.s.scalars(
+            select(JobNote).where(JobNote.id == note_id, JobNote.job_id == job_id)
+        ).one()
+        self.s.delete(note)
+        self.s.flush()
+
     def add_note(self, job_id: int, text: str) -> JobNote:
         self.s.get_one(Job, job_id)
         note = JobNote(job_id=job_id, text=text.strip())

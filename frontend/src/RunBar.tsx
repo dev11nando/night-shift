@@ -1,15 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import type { Notify } from "./App";
 
 interface Props {
-  waiting: number;
-  notify: (text: string) => void;
+  notify: Notify;
 }
 
 const START_WAIT = 40_000;
 
-export function RunBar({ waiting, notify }: Props) {
+export function RunBar({ notify }: Props) {
   const client = useQueryClient();
   // Depois de "Buscar", a tarefa leva alguns segundos para criar a execução.
   const [startedFrom, setStartedFrom] = useState<{ id: number; at: number } | null>(null);
@@ -19,6 +19,7 @@ export function RunBar({ waiting, notify }: Props) {
     refetchInterval: (q) => (q.state.data?.running || startedFrom ? 2000 : 30_000),
   });
   const running = run.data?.running ?? false;
+  const waiting = run.data?.awaiting_score ?? 0;
   const wasRunning = useRef(false);
 
   useEffect(() => {
