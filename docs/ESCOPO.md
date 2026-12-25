@@ -65,7 +65,7 @@ Hexagonal (ports & adapters), igual ao que uso no trabalho. O domínio não conh
 | `LLMProvider` | Nota final, respostas e textos | Ollama (local), Claude Code headless (`claude -p`) |
 | `Applier` | Submeter candidatura | Formulários Greenhouse/Lever/Ashby (Playwright); demais = fila |
 | `CVRenderer` | Gerar PDF do CV ajustado | HTML + WeasyPrint (ou Typst) |
-| `MailDrafts` | Criar rascunhos | Gmail API (só `drafts.create`, sem permissão de envio) |
+| `MailDrafts` | Criar rascunhos | Gmail API (`gmail.compose` também permite enviar: a trava fica no código) |
 | `Repository` | Persistência | SQLite via SQLAlchemy |
 
 ---
@@ -168,7 +168,8 @@ vagas com nota ≥ `llm.documents_min_score` (70) recebem documentos, até
 
 ## 8. Painel
 
-FastAPI + Jinja2 + HTMX, em `localhost`. Sem projeto separado de frontend.
+FastAPI + Jinja2 + HTMX, em `localhost`. Desde 25/12/2026 há também a **Mesa** (`/app`, React
++ API JSON), que vai substituir estas telas aos poucos: ver [EVOLUCAO.md](EVOLUCAO.md).
 
 - **Hoje:** relatório da última noite (coletadas → filtradas → avaliadas → aplicadas/enfileiradas), erros.
 - **Fila:** card por vaga com score, justificativa, red flags, CV ajustado, carta e respostas prontas para copiar; botões **Abrir vaga**, **Done**, **Descartar**.
@@ -232,7 +233,7 @@ O valor chega já na fase 2. Auto-apply fica para depois de eu confiar no score.
 - **Privacidade:** CV, profile, companies com contatos, tokens e o `.db` ficam fora do git. Só os `*.example.yaml` são versionados.
 - **Rate limit** educado por fonte, com `User-Agent` genérico e respeito a `robots.txt`.
 - **Nada é enviado sozinho.** A aplicação é assistida (§13), com limite diário e modo `--preview`. Toda candidatura salva print do preenchimento e da confirmação.
-- **Nunca enviar e-mail:** o token do Gmail tem só o escopo de rascunho (`gmail.compose`).
+- **Nunca enviar e-mail sozinho:** a permissão `gmail.compose` também permite envio, então a trava precisa estar no código, com teste (corrigido em 25/12/2026).
 - **Recontato:** a mesma empresa não recebe outreach de novo antes de 60 dias.
 - **Kill switch:** `config/profile.yaml → automation.enabled: false` para tudo que submete algo.
 - **Turn-off total:** ver seção 11.1.

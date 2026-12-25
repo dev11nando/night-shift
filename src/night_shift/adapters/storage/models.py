@@ -96,6 +96,8 @@ class Job(Base):
     closed_at: Mapped[datetime | None]
     # Última conferência pelo link da vaga (só fontes cuja lista não é completa: Gupy).
     open_checked_at: Mapped[datetime | None]
+    # Adiada por você: some da fila até esta hora (UTC) e volta sozinha.
+    snoozed_until: Mapped[datetime | None]
 
     company: Mapped[Company | None] = relationship(back_populates="jobs")
     score: Mapped["Score | None"] = relationship(back_populates="job")

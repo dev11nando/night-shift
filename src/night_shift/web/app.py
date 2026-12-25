@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from night_shift import __version__
 from night_shift.adapters.questions import Question
@@ -23,13 +24,20 @@ from night_shift.adapters.storage.funnel import FunnelRepository
 from night_shift.adapters.storage.models import Job
 from night_shift.adapters.storage.outreach import OutreachRepository
 from night_shift.adapters.storage.review import ORDERS, ReviewRepository
+from night_shift.application.form_guide import (
+    PersonalQuestion,
+    UnknownTopic,
+    guide_rows,
+    save_answer,
+)
 from night_shift.application.outreach import linkedin_people_search
-from night_shift.domain.answers import BY_KEY, TOPICS, clean_value, from_option, question_key
+from night_shift.domain.answers import TOPICS
 from night_shift.domain.candidate import Candidate
 from night_shift.domain.enums import ApplicationStatus, OutreachStatus, Source
-from night_shift.domain.form_fields import classify, normalize_label
 from night_shift.domain.lanes import Lane, manual_reason
 from night_shift.ports import SourceError
+from night_shift.web.api import build_api
+from night_shift.web.frontend import DIST, NOT_BUILT
 from night_shift.web.live import live_context
 
 HERE = Path(__file__).parent
@@ -144,17 +152,44 @@ def create_app(
     outreach_daily_limit: int = 10,
     make_candidate: Callable[[dict[str, str], Job | None], Candidate] | None = None,
     form_questions: Callable[[str, str], list[Question]] | None = None,
+    frontend_dir: Path = DIST,
 ) -> FastAPI:
     """``auto_threshold``: nota mínima para uma vaga de fonte de baixo risco ir para a fila
     automática (``automation.auto_apply_min_score`` no profile.yaml)."""
     app = FastAPI(title="night-shift", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    # Só atende pelo nome local: um site que aponte o próprio domínio para 127.0.0.1 (DNS
+    # rebinding) não consegue ler suas respostas. "testserver" é o cliente de teste.
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
+    )
+    app.include_router(
+        build_api(
+            sessions,
+            auto_threshold,
+            cv_dir=cv_dir,
+            logs_dir=logs_dir,
+            start_run=start_run,
+            request_stop=request_stop,
+            make_candidate=make_candidate,
+            form_questions=form_questions,
+        )
+    )
+    if (frontend_dir / "index.html").exists():
+        app.mount("/app", StaticFiles(directory=frontend_dir, html=True), name="app")
+    else:
+
+        @app.get("/app", response_class=HTMLResponse)
+        def app_not_built():
+            return HTMLResponse(NOT_BUILT, status_code=503)
 
     def repo() -> Iterator[ReviewRepository]:
         with sessions.begin() as s:
             yield ReviewRepository(s, auto_threshold)
 
-    Repo = Annotated[ReviewRepository, Depends(repo)]
+    # scope="function": grava antes de responder. No padrão, a resposta sai primeiro e a tela
+    # relê dados velhos (ou acha que salvou quando a gravação falhou).
+    Repo = Annotated[ReviewRepository, Depends(repo, scope="function")]
 
     def card_ctx(repo: ReviewRepository) -> dict:
         def reason_of(sc):
@@ -374,19 +409,14 @@ def create_app(
         só para essa pergunta."""
         if request.headers.get("HX-Request") != "true":
             raise HTTPException(403, "use o painel")
-        if assunto in BY_KEY and (general := from_option(BY_KEY[assunto], value)):
-            key, value = assunto, general
-        topic = BY_KEY.get(key)
-        if topic is None and not key.startswith("q:"):
-            raise HTTPException(404, "assunto desconhecido")
-        if topic is None and classify(label, [], False).sensitive:
-            raise HTTPException(422, "pergunta pessoal não é guardada")
         try:
-            clean = clean_value(topic, value) if topic else value.strip()
+            name, clean = save_answer(AnswersRepository(repo.s), key, value, label, assunto)
+        except UnknownTopic as e:
+            raise HTTPException(404, "assunto desconhecido") from e
+        except PersonalQuestion as e:
+            raise HTTPException(422, "pergunta pessoal não é guardada") from e
         except ValueError as e:
             return toast(Response(status_code=204), f"Não salvei: {e}.")
-        AnswersRepository(repo.s).save(key, topic.label if topic else label, clean)
-        name = topic.label if topic else "resposta"
         return toast(Response(status_code=204), f"{'Salva' if clean else 'Apagada'}: {name}")
 
     @app.get("/jobs/{job_id}/cola", response_class=HTMLResponse)
@@ -404,21 +434,7 @@ def create_app(
             questions, error = form_questions(slug, job.external_id), None
         except SourceError as e:
             questions, error = [], str(e)
-        has_last = any(normalize_label(q.label) in ("sobrenome", "last name") for q in questions)
-        rows = []
-        for q in questions:
-            r = cand.resolve(q.label, q.options, has_last_name=has_last)
-            kind = (
-                "file"
-                if q.type == "input_file"
-                else "sensitive"
-                if r.sensitive
-                else "ok"
-                if r.value
-                else "missing"
-            )
-            key = question_key(normalize_label(q.label))
-            rows.append({"q": q, "value": r.value, "kind": kind, "key": key, "topic": r.topic})
+        rows = guide_rows(cand, questions)
         return page(
             request, "cola.html", repo, active="fila", job=job, rows=rows, error=error, cand=cand
         )

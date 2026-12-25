@@ -519,8 +519,11 @@ def serve(
     import uvicorn
 
     from night_shift.web.app import create_app
+    from night_shift.web.frontend import ensure_built
 
     paths = _paths()
+    if message := ensure_built():
+        typer.echo(message)
     enter_managed_process(paths, "serve")
     pipeline = _pipeline(paths)
     url = f"http://127.0.0.1:{port}"

@@ -58,6 +58,16 @@ uv run night-shift db enrich           # extrai nível/contrato/salário de vaga
 uv run night-shift companies probe nubank stone   # descobre o ATS de uma empresa
 ```
 
+### Mesa (tela nova)
+
+`http://127.0.0.1:8765/app/`: lista à esquerda, vaga à direita com CV, carta e formulário, uma
+decisão por tecla (`1` candidatar, `e` já enviei, `h` adiar, `2` descartar, `z` desfazer,
+`j`/`k` andar). Precisa do [Node LTS](https://nodejs.org) instalado: o `serve` compila o front
+na primeira vez e quando o código muda. Sem Node, o painel antigo funciona igual.
+
+Para mexer no front: `night-shift serve` em um terminal e, em outro, na pasta `frontend/`,
+`npm run dev`. Testes: `npm test`. O plano está em [docs/EVOLUCAO.md](docs/EVOLUCAO.md).
+
 ### Currículo (perfis por stack)
 
 ```powershell
