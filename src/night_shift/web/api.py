@@ -39,6 +39,10 @@ UtcTime = Annotated[datetime, PlainSerializer(_iso)]
 View = Literal["fila", "conferir", "adiadas", "aplicadas", "descartadas"]
 
 
+# O nome do PDF não muda quando você edita o CV: sem isto o navegador pode usar o antigo.
+FRESH = {"Cache-Control": "no-cache"}
+
+
 class JobRow(BaseModel):
     id: int
     title: str
@@ -251,7 +255,11 @@ def build_api(
         if pdf is None:
             raise HTTPException(404, "CV não encontrado")
         return FileResponse(
-            pdf, media_type="application/pdf", filename=pdf.name, content_disposition_type="inline"
+            pdf,
+            media_type="application/pdf",
+            filename=pdf.name,
+            content_disposition_type="inline",
+            headers=FRESH,
         )
 
     @api.get("/jobs/{job_id}/form")

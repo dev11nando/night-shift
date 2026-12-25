@@ -259,14 +259,21 @@ function Cvs({ cvs }: { cvs: ProfileData["cvs"] }) {
   return (
     <>
       <h2>CVs</h2>
-      {cvs.length === 0 && <p className="muted">Nenhum CV gerado ainda. Eles saem na próxima busca.</p>}
+      {cvs.length === 0 && <p className="muted">Nenhum CV ainda. Preencha o config/cv_master.yaml.</p>}
       <ul className="plain">
         {cvs.map((c) => (
-          <li key={c.name}>
-            <a href={`/api/profile/cv/${c.name}`} target="_blank" rel="noopener">
+          <li key={`${c.stack}-${c.lang}`}>
+            <span className="cv-name">
               {STACKS[c.stack] ?? c.stack}, {c.lang === "en" ? "inglês" : "português"}
-            </a>
-            <span className="muted">{c.name}</span>
+            </span>
+            {c.editable && <a href={`#/perfil/cv/${c.stack}-${c.lang}`}>Editar</a>}
+            {c.name ? (
+              <a href={`/api/profile/cv/${c.name}`} target="_blank" rel="noopener">
+                Abrir PDF
+              </a>
+            ) : (
+              <span className="muted">PDF ainda não gerado</span>
+            )}
           </li>
         ))}
       </ul>

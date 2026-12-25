@@ -104,6 +104,11 @@ fala com o painel na porta padrão (8765).
 
 ### Currículo (perfis por stack)
 
+Edite em **Meu perfil → CVs → Editar**, com a prévia do PDF ao lado. Salvar grava o YAML do CV
+(mantém os comentários e guarda a versão anterior em `config/<arquivo>.bak.yaml`) e refaz o PDF
+com o mesmo nome. Cada idioma é um arquivo: a tela avisa quando um tem mais itens que o outro, mas
+não traduz. Se preferir editar o YAML à mão, rode `cv pdf` depois.
+
 ```powershell
 uv run night-shift cv check            # confere cada perfil e a versão em inglês
 uv run night-shift cv pdf              # os 6 CVs fixos em output/cv/

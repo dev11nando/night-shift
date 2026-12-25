@@ -5,12 +5,14 @@ habilidades e um resumo curto. O texto dos bullets sempre vem do CV mestre. Este
 valida a seleção e monta o CV final; qualquer coisa fora do CV mestre é rejeitada.
 """
 
+import re
 from dataclasses import dataclass
+from itertools import count
 
 from pydantic import BaseModel, Field
 
 from night_shift.config import CVMaster, Experience
-from night_shift.domain.text import contains_term
+from night_shift.domain.text import contains_term, fold
 
 MAX_SKILLS = 14
 MIN_BULLETS = 1
@@ -133,6 +135,93 @@ def translation_problems(original: CVMaster, translated: CVMaster) -> list[str]:
             f"habilidades: {len(original.skills)} x {len(translated.skills)} na tradução"
         )
     return problems
+
+
+NEW_ID = "new:"  # item criado na tela, ainda sem id
+
+
+def one_line(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", fold(text)).strip("-") or "item"
+
+
+def clean_cv(cv: CVMaster) -> CVMaster:
+    """O CV como vai para o arquivo: sem espaço sobrando nem item vazio, e com id em todo item.
+
+    O id novo é ``<empresa>-<n>``, com o menor número livre: criar o item correspondente na
+    versão em inglês dá o mesmo id. Levanta ``ValueError`` com o que falta preencher.
+    """
+
+    def tidy(value):
+        if isinstance(value, str):
+            return one_line(value)
+        if isinstance(value, list):
+            return [x for v in value if (x := tidy(v)) != ""]
+        if isinstance(value, dict):
+            return {k: tidy(v) for k, v in value.items()}
+        return value
+
+    data = tidy(cv.model_dump())
+    data["contact"] = {k: v or None for k, v in data["contact"].items()}
+    data["languages"] = [x for x in data["languages"] if x["name"] or x["level"]]
+    for optional in ("projects", "education"):
+        for item in data[optional]:
+            for key in ("context", "period"):
+                if key in item:
+                    item[key] = item[key] or None
+
+    if not data["experiences"]:
+        raise ValueError("O CV precisa de ao menos uma experiência.")
+    required = {
+        "experiences": (
+            "Experiência",
+            {"company": "empresa", "role": "cargo", "period": "período"},
+        ),
+        "projects": ("Projeto", {"name": "nome"}),
+        "education": ("Formação", {"course": "curso", "school": "instituição"}),
+        "languages": ("Idioma", {"name": "nome", "level": "nível"}),
+    }
+    for section, (label, keys) in required.items():
+        for n, item in enumerate(data[section], 1):
+            if missing := [name for key, name in keys.items() if not item[key]]:
+                raise ValueError(f"{label} {n}: falta {' e '.join(missing)}.")
+
+    groups = [(e["company"], e) for e in data["experiences"]]
+    groups += [(p["name"], p) for p in data["projects"]]
+    for _, group in groups:
+        group["bullets"] = [b for b in group["bullets"] if b["text"]]
+    taken = [b["id"] for _, g in groups for b in g["bullets"] if not b["id"].startswith(NEW_ID)]
+    if len(set(taken)) != len(taken):
+        raise ValueError("Há dois itens com o mesmo id no arquivo do CV.")
+    for name, group in groups:
+        for bullet in group["bullets"]:
+            if bullet["id"].startswith(NEW_ID):
+                n = next(n for n in count(1) if f"{_slug(name)}-{n}" not in taken)
+                bullet["id"] = f"{_slug(name)}-{n}"
+                taken.append(bullet["id"])
+    return CVMaster.model_validate(data)
+
+
+def language_gaps(pt: CVMaster, en: CVMaster) -> list[str]:
+    """Onde uma versão tem mais coisa que a outra, em palavras de gente."""
+    gaps = []
+
+    def compare(what: str, a: int, b: int) -> None:
+        if a != b:
+            gaps.append(f"{what}: {a} em português, {b} em inglês")
+
+    compare("Experiências", len(pt.experiences), len(en.experiences))
+    compare("Projetos", len(pt.projects), len(en.projects))
+    for a, b in zip(pt.experiences, en.experiences, strict=False):
+        compare(f"Itens em {a.company}", len(a.bullets), len(b.bullets))
+    for a, b in zip(pt.projects, en.projects, strict=False):
+        compare(f"Itens em {a.name}", len(a.bullets), len(b.bullets))
+    compare("Habilidades", len(pt.skills), len(en.skills))
+    compare("Cursos", len(pt.courses), len(en.courses))
+    return gaps
 
 
 def default_cv(cv: CVMaster) -> TailoredCV:

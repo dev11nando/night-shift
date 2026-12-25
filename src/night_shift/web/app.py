@@ -36,7 +36,8 @@ from night_shift.domain.candidate import Candidate
 from night_shift.domain.enums import ApplicationStatus, OutreachStatus, Source
 from night_shift.domain.lanes import Lane, manual_reason
 from night_shift.ports import SourceError
-from night_shift.web.api import build_api
+from night_shift.web.api import FRESH, build_api
+from night_shift.web.cv_api import build_cv_api
 from night_shift.web.extension_api import build_extension_api
 from night_shift.web.frontend import DIST, NOT_BUILT
 from night_shift.web.live import live_context
@@ -157,6 +158,7 @@ def create_app(
     make_candidate: Callable[[dict[str, str], Job | None], Candidate] | None = None,
     form_questions: Callable[[str, str], list[Question]] | None = None,
     profile_file: Path | None = None,
+    cv_source: Callable[[str, str], Path] | None = None,
     frontend_dir: Path = DIST,
 ) -> FastAPI:
     """``auto_threshold``: nota mínima para uma vaga de fonte de baixo risco ir para a fila
@@ -189,8 +191,11 @@ def create_app(
             cv_dir=cv_dir,
             logs_dir=logs_dir,
             make_candidate=make_candidate,
+            cv_source=cv_source,
         )
     )
+    if profile_file and cv_dir and cv_source:
+        app.include_router(build_cv_api(profile_file, cv_dir, cv_source))
     if make_candidate is not None:
         app.include_router(build_extension_api(sessions, auto_threshold, make_candidate, cv_dir))
     if (frontend_dir / "index.html").exists():
@@ -524,7 +529,7 @@ def create_app(
         # Só serve arquivo de dentro da pasta de CVs, mesmo que o banco tenha outro caminho.
         if cv_dir is None or not pdf.is_relative_to(cv_dir.resolve()) or not pdf.exists():
             raise HTTPException(404, "arquivo do CV não encontrado")
-        return FileResponse(pdf, media_type="application/pdf", filename=pdf.name)
+        return FileResponse(pdf, media_type="application/pdf", filename=pdf.name, headers=FRESH)
 
     @app.get("/jobs/{job_id}/shot/{kind}")
     def apply_shot(job_id: int, kind: str):

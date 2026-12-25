@@ -6,10 +6,12 @@ pouco menores (até 82%); se ainda não couber, tira a seção de cursos e, por 
 bullets do fim (menos relevantes) da experiência mais longa, mantendo pelo menos 2.
 """
 
+import io
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import pypdfium2 as pdfium
 from fpdf import FPDF
 
 from night_shift.domain.cv import TailoredCV
@@ -53,7 +55,7 @@ def format_period(period: str | None, lang: str = "pt") -> str:
         return ""
 
     def month(part: str) -> str:
-        m = re.fullmatch(r"(\d{4})-(\d{2})", part.strip())
+        m = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", part.strip())
         if not m:
             return part.strip()
         name = MONTHS[lang][int(m.group(2)) - 1]
@@ -216,6 +218,16 @@ def render_cv_pdf_info(
 
 def render_cv_pdf(cv: TailoredCV, name: str, email: str, out: Path, lang: str = "pt") -> Path:
     return render_cv_pdf_info(cv, name, email, out, lang).path
+
+
+def page_png(path: Path, width: int = 1400) -> bytes:
+    """A primeira página como imagem, para a prévia na tela."""
+    with pdfium.PdfDocument(path) as pdf:
+        page = pdf[0]
+        image = page.render(scale=width / page.get_width()).to_pil()
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
 
 
 def page_count(path: Path) -> int:
