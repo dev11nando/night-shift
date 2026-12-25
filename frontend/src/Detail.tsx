@@ -42,7 +42,11 @@ export function Detail(props: Props) {
           {job.company_id ? <a href={`#/empresas/${job.company_id}`}>{job.company}</a> : job.company}
         </p>
         <p className="muted facts">{facts.join(" · ")}</p>
-        {job.closed && <p className="notice bad">Esta vaga saiu do ar.</p>}
+        {job.closed && (
+          <p className="notice bad">
+            Esta vaga saiu do ar.{pending && " Se você já tinha enviado, aperte “Já enviei” para acompanhar."}
+          </p>
+        )}
 
         {job.rationale && <p>{job.rationale}</p>}
         {job.red_flags.length > 0 && (
@@ -72,6 +76,7 @@ export function Detail(props: Props) {
             {job.letter ? (
               <details>
                 <summary>Ver carta</summary>
+                {job.letter_subject && <p className="muted">Assunto: {job.letter_subject}</p>}
                 <p className="letter">{job.letter}</p>
                 <button onClick={copyLetter}>Copiar carta</button>
               </details>
@@ -79,6 +84,23 @@ export function Detail(props: Props) {
               <span className="muted">Sem carta para esta vaga.</span>
             )}
           </dd>
+          {job.apply && (
+            <>
+              <dt>Envio</dt>
+              <dd>
+                {assisted(job.apply)}
+                {job.apply.shots.length > 0 && (
+                  <span className="links">
+                    {job.apply.shots.map((kind) => (
+                      <a key={kind} href={`/api/jobs/${job.id}/shot/${kind}`} target="_blank" rel="noopener">
+                        {kind === "preenchido" ? "Print do formulário" : "Print da confirmação"}
+                      </a>
+                    ))}
+                  </span>
+                )}
+              </dd>
+            </>
+          )}
         </dl>
 
         {pending && job.has_form && <FormGuide jobId={job.id} notify={notify} />}
@@ -109,9 +131,11 @@ export function Detail(props: Props) {
             <button className={opened ? "primary" : ""} onClick={() => onDecide("applied")}>
               Já enviei <kbd>e</kbd>
             </button>
-            <button onClick={onSnooze} aria-expanded={snoozing}>
-              Adiar <kbd>h</kbd>
-            </button>
+            {!job.closed && (
+              <button onClick={onSnooze} aria-expanded={snoozing}>
+                Adiar <kbd>h</kbd>
+              </button>
+            )}
             <button onClick={() => onDecide("discard")}>
               Descartar <kbd>2</kbd>
             </button>
@@ -127,4 +151,17 @@ export function Detail(props: Props) {
       </div>
     </article>
   );
+}
+
+function assisted(a: NonNullable<JobDetail["apply"]>): string {
+  const fields = `${a.filled} ${a.filled === 1 ? "campo preenchido" : "campos preenchidos"}`;
+  return [
+    a.sent ? "Enviada com o night-shift" : "Formulário preenchido, sem envio",
+    fields,
+    a.resume_attached && "CV anexado",
+    a.unanswered > 0 && `${a.unanswered} ${a.unanswered === 1 ? "obrigatória ficou" : "obrigatórias ficaram"} para você`,
+    a.captcha && "tem captcha",
+  ]
+    .filter(Boolean)
+    .join(", ");
 }

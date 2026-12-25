@@ -152,8 +152,5 @@ class OutreachRepository:
         if status is OutreachStatus.SENT:
             row.sent_at = utcnow()
             row.company.last_contacted_at = row.sent_at
-        elif status is OutreachStatus.DRAFT:  # desfazer "enviado"
-            row.sent_at = None
-            row.company.last_contacted_at = None
         self.s.flush()
         return row

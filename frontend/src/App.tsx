@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./api";
 import { Board } from "./Board";
 import { Companies } from "./Companies";
 import { CvEditor } from "./CvEditor";
 import { Desk } from "./Desk";
 import { Engine } from "./Engine";
 import { useKeys } from "./keys";
+import { Market } from "./Market";
 import { Messages } from "./Messages";
 import { Profile } from "./Profile";
 import { RunBar } from "./RunBar";
@@ -28,10 +31,32 @@ const TITLES: Record<string, string> = {
   empresas: "Empresas",
   mensagens: "Mensagens",
   perfil: "Meu perfil",
+  mercado: "Mercado",
   motor: "Motor",
 };
 
 export function App() {
+  const [off, setOff] = useState<string[] | null>(null);
+  return off ? <TurnedOff report={off} /> : <Shell onOff={setOff} />;
+}
+
+function TurnedOff({ report }: { report: string[] }) {
+  return (
+    <main className="page">
+      <h1>night-shift desligado</h1>
+      <ul>
+        {report.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p>
+        Este painel também fechou. Para abrir de novo: <code>uv run night-shift serve --open</code>
+      </p>
+    </main>
+  );
+}
+
+function Shell({ onOff }: { onOff: (report: string[]) => void }) {
   const [page = "", id, extra] = useHash().split("/");
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   const notify = useCallback<Notify>((text, undo) => setToast({ text, undo }), []);
@@ -56,11 +81,12 @@ export function App() {
     document.title = `${TITLES[known]} · night-shift`;
   }, [known]);
   const linkedJob = page === "vaga" && id ? Number(id) : null;
-  const link = (to: string, label: ReactNode) => (
-    <a key={to} href={`#/${to}`} className={to === known ? "active" : ""} aria-current={to === known ? "page" : undefined}>
-      {label}
-    </a>
-  );
+  // O que espera por você, ao lado do nome da tela.
+  const pending = useQuery({ queryKey: ["pending"], queryFn: api.pending, refetchInterval: 60_000 });
+  const badges: Record<string, [number | undefined, string]> = {
+    candidaturas: [pending.data?.applications, "pedem sua ação"],
+    mensagens: [pending.data?.messages, "prontas para enviar"],
+  };
   return (
     <div className="shell">
       <header className="topbar">
@@ -68,9 +94,19 @@ export function App() {
           night-shift
         </a>
         <nav aria-label="Principal">
-          {Object.entries(TITLES).map(([to, label]) => link(to, label))}
-          <a href="/mercado">Mercado</a>
-          <a href="/">Painel antigo</a>
+          {Object.entries(TITLES).map(([to, label]) => {
+            const [count, what] = badges[to] ?? [];
+            return (
+              <a key={to} href={`#/${to}`} className={to === known ? "active" : ""} aria-current={to === known ? "page" : undefined}>
+                {label}
+                {!!count && (
+                  <span className="badge" title={`${count} ${what}`}>
+                    {count}
+                  </span>
+                )}
+              </a>
+            );
+          })}
         </nav>
         <RunBar notify={notify} />
       </header>
@@ -86,7 +122,9 @@ export function App() {
       ) : known === "mensagens" ? (
         <Messages key={`${id}/${extra}`} notify={notify} startView={id} startId={extra ? Number(extra) : null} />
       ) : known === "motor" ? (
-        <Engine />
+        <Engine notify={notify} onOff={onOff} />
+      ) : known === "mercado" ? (
+        <Market />
       ) : (
         <Desk key={linkedJob ?? "mesa"} notify={notify} open={linkedJob} />
       )}

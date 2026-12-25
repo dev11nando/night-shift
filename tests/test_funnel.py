@@ -1,16 +1,13 @@
-"""Funil: histórico automático de etapas, conversões, anotações e a aba no painel."""
+"""Funil: histórico automático de etapas, conversões e anotações."""
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from night_shift.adapters.storage import db
 from night_shift.adapters.storage.funnel import FunnelRepository
 from night_shift.adapters.storage.models import Application, ApplicationEvent, Job
 from night_shift.domain.enums import ApplicationStatus, RiskLevel, Source
-from night_shift.web.app import create_app
 
-HX = {"HX-Request": "true"}
 S = ApplicationStatus
 
 
@@ -100,28 +97,3 @@ def test_migration_backfills_events_for_existing_applications(paths):
         [event] = s.scalars(select(ApplicationEvent)).all()
         assert event.status is S.APPLIED_MANUAL and event.at.day == 2
     engine.dispose()
-
-
-def test_funnel_page_move_and_note(sessions):
-    with sessions.begin() as s:
-        job_id = add_app(s, "a", S.APPLIED_MANUAL)
-    client = TestClient(create_app(sessions))
-
-    html = client.get("/funil").text
-    assert "Vaga a" in html and "Teve resposta" in html and ">Funil</a>" in html
-
-    assert client.post(f"/funil/{job_id}/mover/resposta").status_code == 403
-    resp = client.post(f"/funil/{job_id}/mover/resposta", headers=HX)
-    moved = resp.text
-    assert "Entrevista marcada" in moved, "card agora na coluna Resposta"
-    assert '"message": "Vaga a: resposta"' in resp.headers["HX-Trigger"]
-    assert "<b>1</b><span>resposta</span>" in moved
-
-    noted = client.post(f"/jobs/{job_id}/notas", data={"texto": "entrevista dia 5"}, headers=HX)
-    assert "entrevista dia 5" in noted.text and "Anotações (1)" in noted.text
-    assert (
-        client.post(f"/jobs/{job_id}/notas", data={"texto": "   "}, headers=HX).status_code == 422
-    )
-    assert client.post(f"/funil/{job_id}/mover/xyz", headers=HX).status_code == 404
-    assert client.post("/funil/999/mover/resposta", headers=HX).status_code == 404
-    assert client.post("/jobs/999/notas", data={"texto": "x"}, headers=HX).status_code == 404

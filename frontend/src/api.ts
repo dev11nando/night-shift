@@ -1,5 +1,5 @@
 // Espelha os modelos de src/night_shift/web/api.py.
-export type View = "fila" | "conferir" | "adiadas" | "aplicadas" | "descartadas";
+export type View = "fila" | "conferir" | "adiadas" | "aplicadas" | "descartadas" | "fechadas";
 export type Action = "applied" | "discard" | "snooze" | "undo";
 
 export interface JobRow {
@@ -28,6 +28,16 @@ export interface JobDetail extends JobRow {
   red_flags: string[];
   description: string;
   letter: string | null;
+  letter_subject: string | null;
+  /** Como foi o preenchimento feito por `night-shift apply`. */
+  apply: {
+    sent: boolean;
+    filled: number;
+    resume_attached: boolean;
+    unanswered: number;
+    captcha: string | null;
+    shots: ("preenchido" | "confirmado")[];
+  } | null;
   cv_name: string | null;
   has_form: boolean;
   applied_at: string | null;
@@ -165,6 +175,9 @@ export interface BoardCard {
 export interface BoardData {
   columns: { key: Stage; label: string; cards: BoardCard[] }[];
   steps: { label: string; reached: number; rate: number | null }[];
+  sources: { source: string; reached: number[] }[];
+  messages_sent: number;
+  messages_replied: number;
 }
 
 export interface Tracking {
@@ -210,6 +223,33 @@ export interface CompanyDetail {
     created_at: string;
     sent_at: string | null;
   }[];
+}
+
+export interface Pending {
+  applications: number;
+  messages: number;
+}
+
+export interface SalaryJob {
+  id: number;
+  title: string;
+  company: string;
+  url: string;
+  level: string | null;
+  contract: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+}
+
+export interface MarketData {
+  buckets: {
+    level: string | null;
+    contract: string | null;
+    count: number;
+    median_min: number | null;
+    median_max: number | null;
+  }[];
+  jobs: SalaryJob[];
 }
 
 export interface Bullet {
@@ -303,6 +343,10 @@ export const api = {
   messages: (view: MessageView) => call<MessagesData>(`/messages?view=${view}`),
   editMessage: (id: number, m: MessageText) => call<Message>(`/messages/${id}`, m),
   decideMessage: (id: number, action: MessageAction) => call<Message>(`/messages/${id}/decision`, { action }),
+  pending: () => call<Pending>("/pending"),
+  market: () => call<MarketData>("/market"),
+  system: () => call<{ schedule: string | null; can_turn_off: boolean }>("/system"),
+  turnOff: () => call<{ report: string[] }>("/system/off", {}),
   engine: () => call<Engine>("/engine"),
   board: () => call<BoardData>("/board"),
   tracking: (id: number) => call<Tracking>(`/jobs/${id}/tracking`),

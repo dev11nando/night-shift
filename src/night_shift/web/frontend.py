@@ -1,7 +1,7 @@
-"""Front da Mesa (React, pasta ``frontend/``): compila quando preciso, antes do painel subir.
+"""Front do painel (React, pasta ``frontend/``): compila quando preciso, antes do painel subir.
 
-O resultado vai para ``web/dist`` (fora do git). Sem Node instalado, o painel antigo segue
-funcionando e ``/app`` explica o que falta.
+O resultado vai para ``web/dist`` (fora do git). Sem Node instalado, vale a última versão
+compilada; sem nenhuma, ``/app`` explica o que falta.
 """
 
 import os
@@ -13,9 +13,9 @@ from pathlib import Path
 DIST = Path(__file__).parent / "dist"
 SOURCE = Path(__file__).parents[3] / "frontend"
 NOT_BUILT = (
-    "<!doctype html><meta charset=utf-8><title>Mesa</title>"
-    "<p>A Mesa ainda não foi compilada. Instale o Node LTS e abra o painel de novo.</p>"
-    '<p><a href="/">Ir para o painel</a></p>'
+    "<!doctype html><meta charset=utf-8><title>night-shift</title>"
+    "<p>A tela ainda não foi compilada. Instale o <a href=https://nodejs.org>Node LTS</a>, "
+    "abra o painel de novo e veja o aviso no terminal.</p>"
 )
 
 
@@ -40,6 +40,12 @@ def _run(args: list[str], cwd: Path) -> None:
     subprocess.run(args, cwd=cwd, env=env, check=True, capture_output=True, timeout=300)
 
 
+def _fallback(dist: Path) -> str:
+    if (dist / "index.html").exists():
+        return "Vou usar a última versão compilada."
+    return "Sem ela o painel não abre: instale o Node LTS (nodejs.org) e tente de novo."
+
+
 def ensure_built(
     source: Path = SOURCE,
     dist: Path = DIST,
@@ -51,7 +57,7 @@ def ensure_built(
         return None
     exe = npm()
     if exe is None:
-        return "Mesa: Node não encontrado, não deu para compilar. O painel antigo funciona igual."
+        return f"Tela: Node não encontrado, não deu para compilar. {_fallback(dist)}"
     try:
         lock, marker = source / "package-lock.json", source / "node_modules" / ".package-lock.json"
         if not marker.exists() or lock.stat().st_mtime > marker.stat().st_mtime:
@@ -59,5 +65,5 @@ def ensure_built(
         run([exe, "run", "build"], source)
     except (subprocess.SubprocessError, OSError) as e:
         detail = (getattr(e, "stderr", None) or b"").decode("utf-8", "replace").strip()[-600:]
-        return f"Mesa: a compilação falhou, o painel antigo funciona igual. {detail or e}"
-    return "Mesa compilada."
+        return f"Tela: a compilação falhou. {_fallback(dist)} {detail or e}"
+    return "Tela compilada."

@@ -1,7 +1,7 @@
 # Evolução do night-shift
 
 Escrito em 25/12/2026. Mapa do que dá para automatizar e plano do sistema com front e back.
-**Status: aprovado em 25/12/2026; fases A, B e C entregues (na B, falta testar Gupy e BTG no seu navegador). Da D, a tela de Mensagens existe; falta ligar o Gmail (rascunho com CV, envio e respostas), que precisa do seu login. Da E, falta aposentar o painel antigo.** O escopo original continua em [ESCOPO.md](ESCOPO.md).
+**Status: aprovado em 25/12/2026; fases A, B, C e E entregues (na B, falta testar Gupy e BTG no seu navegador). Da D, a tela de Mensagens existe; falta ligar o Gmail (rascunho com CV, envio e respostas), que precisa do seu login.** O escopo original continua em [ESCOPO.md](ESCOPO.md).
 
 ## 1. Onde estamos
 
@@ -132,7 +132,7 @@ adiado volta na data escolhida [11].
 | **E. Perfil e Motor** | Editar CV, respostas e preferências na tela; ao vivo novo | Nenhum YAML editado à mão; painel antigo removido |
 | **F. Entrevistas** | Material por vaga e contatos do LinkedIn (arquivo exportado por você) | — |
 
-O painel atual segue funcionando até a fase E. A extensão vem cedo porque ataca o gargalo.
+O painel antigo saiu na fase E. A extensão vem cedo porque ataca o gargalo.
 
 ### Riscos a testar primeiro
 

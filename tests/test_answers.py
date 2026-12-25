@@ -12,16 +12,15 @@ from night_shift.adapters.questions import Question, greenhouse_questions
 from night_shift.adapters.sources.http import PoliteClient, make_client
 from night_shift.adapters.storage import db
 from night_shift.adapters.storage.answers import AnswersRepository
-from night_shift.adapters.storage.models import Company, Job
 from night_shift.application.apply import build_candidate, known_answers
 from night_shift.config import Profile
 from night_shift.domain.answers import BY_KEY, choose_option, clean_value, question_key
-from night_shift.domain.enums import Level, Source
+from night_shift.domain.enums import Level
 from night_shift.domain.form_fields import classify, normalize_label
 from night_shift.web.app import create_app
 from tests.test_cv import CV
 
-HX = {"HX-Request": "true"}
+WRITE = {"X-Night-Shift": "1"}
 DECLINE = "Não gostaria de informar"
 YES_NO = ["Sim", "Não"]
 PROFILE = Profile(
@@ -288,16 +287,16 @@ def panel(sessions):
     )
 
 
-def test_answers_page_saves_validates_and_clears(panel, sessions):
-    html = panel.get("/respostas").text
-    assert "Tem parente trabalhando na empresa?" in html and 'placeholder="6000"' in html
+def test_answers_are_validated_saved_and_cleared(panel, sessions):
+    topics = {row["key"]: row for row in panel.get("/api/answers").json()["topics"]}
+    assert topics["salary"]["known"] == "6000", "vem do profile quando você não respondeu"
 
-    def post(**data):
-        return panel.post("/respostas", data=data, headers=HX)
+    def post(headers=WRITE, **data):
+        return panel.post("/api/answers", json=data, headers=headers)
 
-    assert panel.post("/respostas", data={"key": "relative", "value": "nao"}).status_code == 403
-    assert "Salva" in post(key="relative", value="nao").headers["HX-Trigger"]
-    assert "salvei" in post(key="salary", value="a combinar").headers["HX-Trigger"]
+    assert post(headers={}, key="relative", value="nao").status_code == 403
+    assert "Salva" in post(key="relative", value="nao").json()["message"]
+    assert "salvei" in post(key="salary", value="a combinar").json()["detail"]
     with sessions() as s:
         assert AnswersRepository(s).bank() == {"relative": "nao"}
     post(key="relative", value="")
@@ -307,40 +306,10 @@ def test_answers_page_saves_validates_and_clears(panel, sessions):
     assert post(key="q:cpf", label="CPF", value="123").status_code == 422, "nunca guarda CPF"
 
 
-def test_cheat_sheet_shows_and_learns_answers(panel, sessions):
-    with sessions.begin() as s:
-        company = Company(name="BTG", ats="greenhouse", ats_slug="btg")
-        job = Job(
-            source=Source.GREENHOUSE,
-            external_id="9",
-            company=company,
-            company_name="BTG",
-            title="Dev",
-            description="x",
-            url="https://x/9",
-            content_hash="h",
-        )
-        s.add(job)
-        s.flush()
-        job_id = job.id
-        AnswersRepository(s).save("relative", "x", "nao")
-    html = panel.get(f"/jobs/{job_id}/cola").text
-    assert ">Marcos</span>" in html and ">Não</span>" in html
-    assert "só você responde" in html and "1 obrigatória sem resposta" in html
-
-    key = question_key(normalize_label("Qual sua experiência com Kafka?"))
-    label = "Qual sua experiência com Kafka?"
-    panel.post("/respostas", data={"key": key, "label": label, "value": "Conceitual"}, headers=HX)
-    html = panel.get(f"/jobs/{job_id}/cola").text
-    assert ">Conceitual</span>" in html and "sem resposta" not in html
-    assert label in panel.get("/respostas").text
-    assert panel.get("/jobs/999/cola").status_code == 404
-
-
-def test_answer_from_the_cheat_sheet_becomes_general_when_it_can(panel, sessions):
+def test_answer_from_the_form_becomes_general_when_it_can(panel, sessions):
     def post(topic, value):
-        data = {"key": "q:x", "label": "Pergunta X", "value": value, "assunto": topic}
-        return panel.post("/respostas", data=data, headers=HX)
+        data = {"key": "q:x", "label": "Pergunta X", "value": value, "topic": topic}
+        return panel.post("/api/answers", json=data, headers=WRITE)
 
     post("relative", "No")
     post("english", "Intermediate (B1/B2)")

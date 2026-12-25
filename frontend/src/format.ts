@@ -2,7 +2,9 @@ import type { JobRow } from "./api";
 
 export const STACKS: Record<string, string> = { python: "Python", ia: "IA", java: "Java" };
 
-const money = (v: number) => `R$ ${v.toLocaleString("pt-BR")}`;
+export const LEVELS: Record<string, string> = { junior: "Júnior", pleno: "Pleno", senior: "Sênior" };
+
+export const money = (v: number) => `R$ ${v.toLocaleString("pt-BR")}`;
 
 export function salary(job: Pick<JobRow, "salary_min" | "salary_max">): string | null {
   const { salary_min: lo, salary_max: hi } = job;

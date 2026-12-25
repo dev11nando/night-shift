@@ -46,6 +46,7 @@ export function Board({ notify, open }: Props) {
       client.invalidateQueries({ queryKey: ["board"] });
       client.invalidateQueries({ queryKey: ["tracking", id] });
       client.invalidateQueries({ queryKey: ["desk"] });
+      client.invalidateQueries({ queryKey: ["pending"] });
     },
   });
   const drop = (to: Stage) => {
@@ -56,7 +57,7 @@ export function Board({ notify, open }: Props) {
 
   if (board.isPending) return <p className="notice">Carregando…</p>;
   if (board.isError) return <p className="notice bad">{board.error.message}</p>;
-  const { columns, steps } = board.data;
+  const { columns, steps, sources, messages_sent, messages_replied } = board.data;
   const empty = columns.every((c) => c.cards.length === 0);
   return (
     <div className={`board-page ${open !== null ? "with-panel" : ""}`}>
@@ -68,7 +69,44 @@ export function Board({ notify, open }: Props) {
               {s.rate !== null && <span className="muted"> ({s.rate}%)</span>}
             </li>
           ))}
+          {messages_sent > 0 && (
+            <li>
+              <strong>{messages_sent}</strong> e-mails enviados
+              <span className="muted"> ({messages_replied} com resposta)</span>
+            </li>
+          )}
         </ol>
+        {sources.length > 0 && (
+          <details className="by-source">
+            <summary>Por fonte</summary>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fonte</th>
+                    {steps.map((s) => (
+                      <th key={s.label} className="num">
+                        {s.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sources.map((s) => (
+                    <tr key={s.source}>
+                      <td>{s.source}</td>
+                      {s.reached.map((n, i) => (
+                        <td key={i} className="num">
+                          {n}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
         {empty && (
           <p className="notice">
             Nenhuma candidatura ainda. Na <a href="#/">Mesa</a>, envie uma vaga e aperte “Já enviei”.

@@ -52,18 +52,18 @@ uv run night-shift rank --top 10       # só similaridade + nota
 uv run night-shift rank --rescore      # reavalia vagas sem decisão (ex.: depois de mudar o prompt)
 uv run night-shift docs -n 5          # carta para as melhores + CV do tipo da vaga
 uv run night-shift docs --regenerate   # gera de novo para as vagas da fila (ex.: mudou o CV)
-uv run night-shift serve --open        # painel em http://127.0.0.1:8765 (Hoje, Ao vivo, Fila, Mercado)
+uv run night-shift serve --open        # painel em http://127.0.0.1:8765
 uv run night-shift jobs -n 20          # melhores vagas avaliadas, no terminal
 uv run night-shift db enrich           # extrai nível/contrato/salário de vagas antigas
 uv run night-shift companies probe nubank stone   # descobre o ATS de uma empresa
 ```
 
-### Mesa (tela nova)
+### Mesa
 
 `http://127.0.0.1:8765/app/`: lista à esquerda, vaga à direita com CV, carta e formulário, uma
 decisão por tecla (`1` candidatar, `e` já enviei, `h` adiar, `2` descartar, `z` desfazer,
 `j`/`k` andar). Precisa do [Node LTS](https://nodejs.org) instalado: o `serve` compila o front
-na primeira vez e quando o código muda. Sem Node, o painel antigo funciona igual.
+na primeira vez e quando o código muda. Sem Node, vale a última versão compilada.
 
 Para mexer no front: `night-shift serve` em um terminal e, em outro, na pasta `frontend/`,
 `npm run dev`. Testes: `npm test`. O plano está em [docs/EVOLUCAO.md](docs/EVOLUCAO.md).
@@ -72,8 +72,8 @@ Para mexer no front: `night-shift serve` em um terminal e, em outro, na pasta `f
 
 Em **Candidaturas**, arraste o cartão quando a vaga mudar de etapa (`z` desfaz). Clique nele para
 ver o histórico, anotar e definir a próxima ação com prazo. Uma semana sem resposta e sem próxima
-ação, o cartão avisa que é hora de cobrar. Em **Empresas**, cada empresa junta vagas,
-candidaturas, mensagens e contato.
+ação, o cartão avisa que é hora de cobrar; o número no menu conta esses casos.
+Em **Empresas**, cada empresa junta vagas, candidaturas, mensagens e contato.
 
 ### Mensagens
 
@@ -86,7 +86,7 @@ Em **Meu perfil** ficam as respostas dos formulários, as preferências (níveis
 palavras do filtro) e os CVs em PDF. Salvar as preferências atualiza o `config/profile.yaml` sem
 apagar seus comentários, guarda a versão anterior em `config/profile.bak.yaml` e passa o filtro de
 novo nas vagas abertas sem decisão, mantendo as notas. **Motor** mostra a busca ao vivo e o
-histórico com os erros.
+histórico com os erros. **Mercado** traz os salários publicados nas vagas coletadas.
 
 ### Extensão do Chrome
 
@@ -138,10 +138,9 @@ nota, o CV e a carta usam o perfil dela. Níveis por stack em
 
 ### Acompanhar uma rodada
 
-No topo de todas as páginas do painel há **Buscar vagas** (dispara uma busca na hora, mesmo
-com a busca automática desligada) e **Desligar** (encerra tudo). A página **Ao vivo** mostra a
-execução em andamento: etapa, vaga atual, contadores, notas saindo, log e tempo restante do
-limite de LLM, atualizando a cada 2 s, com botão **Parar**.
+No topo de todas as telas há **Buscar vagas**, que dispara uma busca na hora mesmo com a busca
+automática desligada, e **Parar** enquanto ela roda. O **Motor** mostra etapa, vaga atual, notas
+saindo, registro e histórico, e tem o **Desligar tudo**.
 
 ```powershell
 uv run night-shift schedule disable    # desliga só a busca automática diária
@@ -155,15 +154,7 @@ uv run night-shift outreach -n 10     # acha contatos públicos e escreve as men
 uv run night-shift outreach --recheck -n 0   # só varre de novo os sites atrás de e-mail
 ```
 
-A aba **Outreach** do painel mostra, por empresa, o e-mail
-pronto, o link para achar recrutadores no LinkedIn e a página de carreiras. Você envia
-("Abrir no Gmail" ou copiando o texto) e marca como enviada. Também roda na busca de cada noite.
-
-### Funil
-
-A aba **Funil** mostra suas candidaturas da aplicação até a proposta, com a % de passagem
-entre as etapas (no total e por fonte). Mova cada card conforme o processo anda (teve
-resposta, entrevista, proposta, recusada) e anote o que aconteceu direto no card.
+As mensagens aparecem em **Mensagens**, no painel. Também são escritas em cada busca.
 
 ### Aplicar (assistido)
 
@@ -175,10 +166,10 @@ uv run night-shift apply --preview     # só preenche e tira print, sem enviar
 
 O sistema preenche dados, CV do tipo da vaga e carta; **você confere, completa e clica em enviar**.
 
-Perguntas que se repetem (pretensão, parentesco, inglês, senioridade...) ficam na página **Respostas** do
-painel: você responde uma vez e o preenchimento usa, inclusive em listas de seleção. Para sites que
-bloqueiam navegador automatizado (ex.: BTG), use o botão **Cola** no cartão da vaga: ele lista as perguntas
-do formulário com as suas respostas, prontas para copiar. CPF, dados de diversidade e saúde e aceite de
+Perguntas que se repetem (pretensão, parentesco, inglês, senioridade...) ficam em **Meu perfil**:
+você responde uma vez e o preenchimento usa, inclusive em listas de seleção. Para sites que
+bloqueiam navegador automatizado (ex.: BTG), a **Mesa** lista as perguntas do formulário com as suas
+respostas, prontas para copiar. CPF, dados de diversidade e saúde e aceite de
 termos nunca são preenchidos nem guardados.
 Ele nunca envia sozinho e nunca preenche CPF, raça, gênero, orientação ou deficiência.
 Configure `application.current_company` e `application.answers` no `profile.yaml` e o
@@ -209,4 +200,4 @@ uv run alembic revision --autogenerate -m "descricao"   # após mudar models.py
 ## Stack
 
 Python 3.13 · Typer · httpx · SQLAlchemy 2 · Alembic · Pydantic 2 · SQLite · Claude Code CLI · fpdf2 ·
-FastAPI + Jinja2 + HTMX · Playwright · pywin32 (Job Object)
+FastAPI + React · Playwright · pywin32 (Job Object)
