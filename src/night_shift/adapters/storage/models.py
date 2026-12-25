@@ -3,7 +3,7 @@
 uv run alembic revision --autogenerate -m "descricao"
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any
 
@@ -135,6 +135,9 @@ class Application(Base):
     cover_letter: Mapped[str | None] = mapped_column(Text)
     answers: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     applied_at: Mapped[datetime | None]
+    # O que falta você fazer ("mandar o teste") e até quando.
+    next_action: Mapped[str | None] = mapped_column(String(200))
+    next_action_on: Mapped[date | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 

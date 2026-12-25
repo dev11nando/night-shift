@@ -41,3 +41,43 @@ export function snoozeOptions(now = new Date()): SnoozeOption[] {
     { key: "q", label: "Em 15 dias", until: at(15) },
   ];
 }
+
+const DAY = 86_400_000;
+
+/** "2026-12-28" é um dia do seu calendário, não um instante em UTC. */
+export function localDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y!, m! - 1, d!);
+}
+
+const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+export const daysSince = (iso: string, now = new Date()) =>
+  Math.max(0, Math.round((midnight(now).getTime() - midnight(new Date(iso)).getTime()) / DAY));
+
+export function ago(iso: string, now = new Date()): string {
+  const n = daysSince(iso, now);
+  return n === 0 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`;
+}
+
+/** Prazo em palavras, e se já é hora. */
+export function due(on: string, now = new Date()): { text: string; now: boolean } {
+  const n = Math.round((localDate(on).getTime() - midnight(now).getTime()) / DAY);
+  if (n === 0) return { text: "hoje", now: true };
+  if (n === 1) return { text: "amanhã", now: false };
+  if (n < 0) return { text: n === -1 ? "venceu ontem" : `venceu há ${-n} dias`, now: true };
+  return { text: day(localDate(on).toISOString()), now: false };
+}
+
+export const STATUS: Record<string, string> = {
+  queued: "Na fila",
+  applied_manual: "Aplicada",
+  auto_applied: "Aplicada (night-shift)",
+  replied: "Resposta",
+  interview: "Entrevista",
+  offer: "Proposta",
+  rejected: "Recusada",
+  discarded: "Descartada",
+  draft: "Rascunho",
+  sent: "Enviada",
+};

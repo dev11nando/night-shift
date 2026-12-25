@@ -40,6 +40,7 @@ from night_shift.web.api import build_api
 from night_shift.web.extension_api import build_extension_api
 from night_shift.web.frontend import DIST, NOT_BUILT
 from night_shift.web.live import live_context
+from night_shift.web.tracking_api import build_tracking_api
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -176,6 +177,7 @@ def create_app(
             form_questions=form_questions,
         )
     )
+    app.include_router(build_tracking_api(sessions))
     if make_candidate is not None:
         app.include_router(build_extension_api(sessions, auto_threshold, make_candidate, cv_dir))
     if (frontend_dir / "index.html").exists():

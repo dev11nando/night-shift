@@ -68,6 +68,13 @@ na primeira vez e quando o código muda. Sem Node, o painel antigo funciona igua
 Para mexer no front: `night-shift serve` em um terminal e, em outro, na pasta `frontend/`,
 `npm run dev`. Testes: `npm test`. O plano está em [docs/EVOLUCAO.md](docs/EVOLUCAO.md).
 
+### Candidaturas e Empresas
+
+Em **Candidaturas**, arraste o cartão quando a vaga mudar de etapa (`z` desfaz). Clique nele para
+ver o histórico, anotar e definir a próxima ação com prazo. Uma semana sem resposta e sem próxima
+ação, o cartão avisa que é hora de cobrar. Em **Empresas**, cada empresa junta vagas,
+candidaturas, mensagens e contato.
+
 ### Extensão do Chrome
 
 Preenche o formulário da vaga no **seu** navegador, com o seu login. Você confere e envia.

@@ -59,6 +59,7 @@ class JobRow(BaseModel):
 
 
 class JobDetail(JobRow):
+    company_id: int | None
     url: str
     rationale: str | None
     red_flags: list[str]
@@ -116,13 +117,14 @@ class RunState(BaseModel):
     finished_at: UtcTime | None
     can_start: bool
     can_stop: bool
+    awaiting_score: int
 
 
 class Message(BaseModel):
     message: str
 
 
-def _row(sc: Score) -> dict:
+def job_row(sc: Score) -> dict:
     j = sc.job
     return {
         "id": j.id,
@@ -144,7 +146,7 @@ def _row(sc: Score) -> dict:
     }
 
 
-def _from_app(request: Request) -> None:
+def from_app(request: Request) -> None:
     """Escrita só com o header do front: outro site não consegue mandá-lo sem CORS, que esta
     API não libera."""
     if request.headers.get("X-Night-Shift") != "1":
@@ -163,7 +165,7 @@ def build_api(
     form_questions: Callable[[str, str], list[Question]] | None = None,
 ) -> APIRouter:
     api = APIRouter(prefix="/api", tags=["mesa"])
-    write = [Depends(_from_app)]
+    write = [Depends(from_app)]
 
     def repo() -> Iterator[ReviewRepository]:
         with sessions.begin() as s:
@@ -223,7 +225,7 @@ def build_api(
         else:
             applied = view == "aplicadas"
             scores = r.decided(APPLIED if applied else (ApplicationStatus.DISCARDED,))
-        return Desk(jobs=[JobRow(**_row(sc)) for sc in scores], counts=counts(r))
+        return Desk(jobs=[JobRow(**job_row(sc)) for sc in scores], counts=counts(r))
 
     @api.get("/jobs/{job_id}")
     def detail(r: Repo, job_id: int) -> JobDetail:
@@ -231,7 +233,8 @@ def build_api(
         pdf = cv_path(r, job)
         app = job.application
         return JobDetail(
-            **_row(job.score),
+            **job_row(job.score),
+            company_id=job.company_id,
             url=job.url,
             rationale=job.score.rationale,
             red_flags=job.score.red_flags or [],
@@ -329,6 +332,7 @@ def build_api(
             finished_at=run.finished_at if run else None,
             can_start=start_run is not None,
             can_stop=request_stop is not None,
+            awaiting_score=r.awaiting_score(),
         )
 
     @api.post("/run/start", dependencies=write)

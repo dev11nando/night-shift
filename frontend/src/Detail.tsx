@@ -38,7 +38,9 @@ export function Detail(props: Props) {
     <article>
       <div className="detail-body">
         <h1>{job.title}</h1>
-        <p className="company">{job.company}</p>
+        <p className="company">
+          {job.company_id ? <a href={`#/empresas/${job.company_id}`}>{job.company}</a> : job.company}
+        </p>
         <p className="muted facts">{facts.join(" · ")}</p>
         {job.closed && <p className="notice bad">Esta vaga saiu do ar.</p>}
 

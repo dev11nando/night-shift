@@ -3,11 +3,11 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { JobDetail } from "./api";
-import { Desk } from "./Desk";
+import { App } from "./App";
 import { safeUrl, snoozeOptions } from "./format";
 
 const job = (id: number, title: string, url = `https://example.com/${id}`): JobDetail => ({
-  id, title, url, company: "Empresa", source: "greenhouse", stack: "python", level: null,
+  id, title, url, company_id: null, company: "Empresa", source: "greenhouse", stack: "python", level: null,
   work_model: null, contract: null, location: null, salary_min: null, salary_max: null,
   score: 90 - id, alerts: 0, status: "queued", snoozed_until: null, closed: false,
   rationale: "Combina", red_flags: [], description: "Texto", letter: null, cv_name: "cv.pdf",
@@ -20,6 +20,7 @@ let failNext: boolean;
 const open = vi.fn();
 
 beforeEach(() => {
+  location.hash = "";
   queue = [job(1, "Vaga um"), job(2, "Vaga dois"), job(3, "Vaga três")];
   const all = [...queue];
   posts = [];
@@ -40,7 +41,7 @@ beforeEach(() => {
     }
     if (path.startsWith("/api/desk")) return reply({ jobs: queue, counts });
     if (path.startsWith("/api/run"))
-      return reply({ id: 1, running: false, stage: null, item: null, status: "success", counters: {}, errors: [], finished_at: null, can_start: true, can_stop: true });
+      return reply({ id: 1, running: false, stage: null, item: null, status: "success", counters: {}, errors: [], finished_at: null, can_start: true, can_stop: true, awaiting_score: 4 });
     if (path.endsWith("/form"))
       return reply([
         { label: "Nome", required: true, kind: "ok", value: "Ana", options: null, key: "q:nome", topic: null },
@@ -55,14 +56,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function start() {
+async function start(first = "Vaga um") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <Desk />
+      <App />
     </QueryClientProvider>,
   );
-  await heading("Vaga um");
+  await heading(first);
   return userEvent.setup();
 }
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
@@ -107,6 +108,15 @@ test("se a decisão falhar, a vaga volta e o motivo aparece", async () => {
   await user.keyboard("2");
   await screen.findByText(/banco ocupado/);
   await heading("Vaga um");
+});
+
+test("link de vaga fora da lista abre e decide aquela vaga, não a primeira", async () => {
+  queue = queue.filter((j) => j.id !== 3);
+  location.hash = "#/vaga/3";
+  const user = await start("Vaga três");
+  await user.keyboard("2");
+  await heading("Vaga um");
+  expect(posts.map((p) => p.path)).toEqual(["/api/jobs/3/decision"]);
 });
 
 test("digitar na busca ou numa resposta não aciona atalhos", async () => {

@@ -1,7 +1,7 @@
 # Evolução do night-shift
 
 Escrito em 25/12/2026. Mapa do que dá para automatizar e plano do sistema com front e back.
-**Status: aprovado em 25/12/2026; fases A e B entregues (na B, falta testar Gupy e BTG no seu navegador).** O escopo original continua em [ESCOPO.md](ESCOPO.md).
+**Status: aprovado em 25/12/2026; fases A, B e C entregues (na B, falta testar Gupy e BTG no seu navegador).** O escopo original continua em [ESCOPO.md](ESCOPO.md).
 
 ## 1. Onde estamos
 
