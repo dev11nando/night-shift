@@ -129,3 +129,25 @@ textarea { font: inherit; color: inherit; background: var(--surface); border: 1p
   .board { grid-auto-flow: row; }
   .column { min-height: 0; }
 }
+
+.page { flex: 1; min-height: 0; overflow-y: auto; padding: 1.25rem max(1.25rem, calc((100% - 820px) / 2)) 4rem; }
+.page h3 { margin: 1.5rem 0 .3rem; font-size: 1rem; }
+.page summary { margin-top: 1rem; cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.answer { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); gap: .3rem 1rem; align-items: center; }
+.answer small { display: block; }
+.preferences fieldset { display: flex; flex-wrap: wrap; gap: .3rem 1.25rem; margin: .5rem 0 0; padding: 0; border: 0; align-items: center; }
+.preferences legend { float: left; width: 7rem; padding: 0; }
+.preferences fieldset label { display: inline-flex; gap: .4rem; align-items: center; }
+.salary { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; align-items: center; margin-top: .5rem; }
+.salary > span { width: 7rem; }
+.salary label { display: inline-flex; gap: .4rem; align-items: center; }
+.salary input { width: 7.5rem; }
+.save-bar { align-items: center; flex-wrap: wrap; margin-top: 1.25rem; }
+.stages { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; padding: 0; color: var(--muted); }
+.stages .done { color: var(--text); }
+.stages .active { color: var(--accent); font-weight: 600; }
+.log { max-height: 20rem; overflow: auto; padding: .75rem; border: 1px solid var(--border); border-radius: var(--radius); font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.run details { flex-basis: 100%; }
+.run summary { margin-top: 0; }
+@media (max-width: 760px) { .answer { grid-template-columns: minmax(0, 1fr); } }

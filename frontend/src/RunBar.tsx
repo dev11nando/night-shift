@@ -27,11 +27,11 @@ export function RunBar({ notify }: Props) {
     if (startedFrom && (run.data.id ?? 0) > startedFrom.id) setStartedFrom(null);
     else if (startedFrom && Date.now() - startedFrom.at > START_WAIT) {
       setStartedFrom(null);
-      notify("A busca não começou. Veja o motivo em Ao vivo.");
+      notify("A busca não começou. Veja o motivo em Motor.");
     }
     if (wasRunning.current && !running) {
       const scored = run.data.counters["com nota"] ?? 0;
-      notify(run.data.status === "failed" ? "A busca falhou. Veja Ao vivo." : `Busca concluída: ${scored} com nota`);
+      notify(run.data.status === "failed" ? "A busca falhou. Veja o Motor." : `Busca concluída: ${scored} com nota`);
       client.invalidateQueries({ queryKey: ["desk"] });
     }
     wasRunning.current = running;
@@ -54,7 +54,7 @@ export function RunBar({ notify }: Props) {
   if (running || startedFrom) {
     return (
       <div className="runbar">
-        <a href="/ao-vivo" className="run-now">
+        <a href="#/motor" className="run-now">
           {running ? `${run.data?.stage ?? "Preparando"}${run.data?.item ? `: ${run.data.item}` : ""}` : "Iniciando a busca…"}
         </a>
         {running && run.data?.can_stop && <button onClick={() => stop.mutate()}>Parar</button>}

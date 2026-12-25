@@ -75,6 +75,14 @@ ver o histórico, anotar e definir a próxima ação com prazo. Uma semana sem r
 ação, o cartão avisa que é hora de cobrar. Em **Empresas**, cada empresa junta vagas,
 candidaturas, mensagens e contato.
 
+### Meu perfil e Motor
+
+Em **Meu perfil** ficam as respostas dos formulários, as preferências (níveis, modelo, pretensão,
+palavras do filtro) e os CVs em PDF. Salvar as preferências atualiza o `config/profile.yaml` sem
+apagar seus comentários, guarda a versão anterior em `config/profile.bak.yaml` e passa o filtro de
+novo nas vagas abertas sem decisão, mantendo as notas. **Motor** mostra a busca ao vivo e o
+histórico com os erros.
+
 ### Extensão do Chrome
 
 Preenche o formulário da vaga no **seu** navegador, com o seu login. Você confere e envia.
