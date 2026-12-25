@@ -33,7 +33,7 @@ companies:
   - {name: Warren Investimentos, sector: fundo, website: https://warren.com.br}
   - {name: Órama, sector: fundo, website: https://www.orama.com.br}
   - {name: Genial Investimentos, sector: fundo, website: https://www.genialinvestimentos.com.br}
-  - {name: Toro Investimentos, sector: fundo, website: https://www.toroinvestimentos.com.br, ats: inhire, slug: toroinvestimentos}
+  - {name: Toro Investimentos, sector: fundo, website: https://www.toroinvestimentos.com.br}
   - {name: Vórtx, sector: fundo, website: https://www.vortx.com.br, ats: inhire, slug: vortx}
   - {name: Kanastra, sector: fundo, website: https://www.kanastra.com.br, ats: inhire, slug: kanastra}
   - {name: Kinea, sector: fundo, website: https://www.kinea.com.br}
@@ -90,7 +90,7 @@ companies:
   - {name: Quod, sector: ia, website: https://www.quod.com.br}
   - {name: idwall, sector: ia, website: https://idwall.co, ats: inhire, slug: idwall}
   - {name: unico, sector: ia, website: https://unico.io, ats: inhire, slug: unico}
-  - {name: CAF, sector: ia, website: https://www.caf.io, ats: inhire, slug: caf}
+  - {name: CAF, sector: ia, website: https://www.caf.io, ats: inhire, slug: certta}
   - {name: Neoway, sector: ia, website: https://www.neoway.com.br, ats: inhire, slug: neoway}
   - {name: BigDataCorp, sector: ia, website: https://bigdatacorp.com.br}
   - {name: Belvo, sector: ia, website: https://belvo.com, ats: ashby, slug: belvo}
@@ -106,7 +106,7 @@ companies:
   - {name: NeuralMind, sector: ia, website: https://neuralmind.ai}
   - {name: Blip, sector: ia, website: https://www.blip.ai}
   - {name: Zenvia, sector: ia, website: https://www.zenvia.com}
-  - {name: Semantix, sector: ia, website: https://www.semantix.ai, ats: inhire, slug: semantix}
+  - {name: Semantix, sector: ia, website: https://www.semantix.ai}
   - {name: Birdie, sector: ia, website: https://www.birdie.ai}
   - {name: BotCity, sector: ia, website: https://www.botcity.dev, ats: inhire, slug: botcity}
   - {name: Tractian, sector: ia, website: https://tractian.com, ats: inhire, slug: tractian}
