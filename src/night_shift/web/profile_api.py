@@ -23,7 +23,7 @@ from night_shift.domain.enums import Contract, Level, WorkModel
 from night_shift.domain.filters import HardFilter
 from night_shift.domain.naming import find_stable_cv
 from night_shift.domain.text import fold
-from night_shift.web.api import JobRow, UtcTime, from_app, job_row
+from night_shift.web.api import FRESH, JobRow, UtcTime, from_app, job_row
 from night_shift.web.live import COUNTERS, live_context
 
 STACKS = ("python", "ia", "java")
@@ -75,7 +75,8 @@ class PreferencesIn(BaseModel):
 class CvFile(BaseModel):
     stack: str
     lang: str
-    name: str
+    name: str | None  # None: o PDF ainda não foi gerado
+    editable: bool
 
 
 class ProfileOut(BaseModel):
@@ -134,6 +135,7 @@ def build_profile_api(
     profile_file: Path | None = None,
     cv_dir: Path | None = None,
     logs_dir: Path | None = None,
+    cv_source: Callable[[str, str], Path] | None = None,
     make_candidate: Callable[[dict[str, str], Job | None], Candidate] | None = None,
 ) -> APIRouter:
     api = APIRouter(prefix="/api", tags=["perfil"])
@@ -188,8 +190,10 @@ def build_profile_api(
         cvs = []
         for stack in STACKS if cv_dir else ():
             for lang in LANGS:
-                if name := find_stable_cv(cv_dir, prof.short_name, stack, lang):
-                    cvs.append(CvFile(stack=stack, lang=lang, name=name))
+                name = find_stable_cv(cv_dir, prof.short_name, stack, lang)
+                editable = cv_source is not None and cv_source(stack, lang).is_file()
+                if name or editable:
+                    cvs.append(CvFile(stack=stack, lang=lang, name=name, editable=editable))
         return ProfileOut(name=prof.name, preferences=prof.preferences, cvs=cvs)
 
     @api.get("/profile/cv/{name}")
@@ -199,7 +203,12 @@ def build_profile_api(
         file = cv_dir / name
         if not file.is_file():
             raise HTTPException(404, "CV não encontrado")
-        return FileResponse(file, media_type="application/pdf", content_disposition_type="inline")
+        return FileResponse(
+            file,
+            media_type="application/pdf",
+            content_disposition_type="inline",
+            headers=FRESH,
+        )
 
     @api.post("/profile/preferences", dependencies=[Depends(from_app)])
     def preferences(s: Db, body: PreferencesIn) -> Saved:

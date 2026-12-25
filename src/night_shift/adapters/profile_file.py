@@ -1,16 +1,13 @@
 """Grava as preferências no ``profile.yaml`` sem perder os seus comentários."""
 
-import io
-import os
 from collections.abc import MutableMapping
 from pathlib import Path
 
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap, CommentedSeq
 
+from night_shift.adapters.yaml_file import replace_yaml
 from night_shift.config import ConfigError, Preferences, Profile, load_profile
-
-BACKUP_SUFFIX = ".bak.yaml"  # config/*.yaml nunca vai para o git
 
 
 def _plain(value):
@@ -52,20 +49,10 @@ def save_preferences(path: Path, preferences: Preferences) -> Profile:
     if data.get("preferences") is None:
         data["preferences"] = CommentedMap()
     _merge(data["preferences"], old, new)
-    out = io.StringIO()
-    yaml.dump(data, out)
 
-    draft = path.with_name(path.stem + ".tmp.yaml")
-    draft.write_text(out.getvalue(), encoding="utf-8", newline="\n")
-    try:
-        # Relê como o resto do sistema lê: só troca se der exatamente o que foi pedido.
-        saved = load_profile(draft)
-        if _plain(saved.preferences) != new:
+    def check(draft: Path) -> None:
+        if _plain(load_profile(draft).preferences) != new:
             raise ConfigError("o arquivo gravado não bate com o que você pediu")
-        path.with_name(path.stem + BACKUP_SUFFIX).write_text(
-            original, encoding="utf-8", newline="\n"
-        )
-        os.replace(draft, path)
-    finally:
-        draft.unlink(missing_ok=True)
-    return saved
+
+    replace_yaml(path, yaml, data, original, check)
+    return load_profile(path)

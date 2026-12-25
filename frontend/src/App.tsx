@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Board } from "./Board";
 import { Companies } from "./Companies";
+import { CvEditor } from "./CvEditor";
 import { Desk } from "./Desk";
 import { Engine } from "./Engine";
 import { useKeys } from "./keys";
@@ -78,6 +79,8 @@ export function App() {
         <Board notify={notify} open={id ? Number(id) : null} />
       ) : known === "empresas" ? (
         <Companies selected={id ? Number(id) : null} />
+      ) : known === "perfil" && id === "cv" && extra ? (
+        <CvEditor key={extra} name={extra} notify={notify} />
       ) : known === "perfil" ? (
         <Profile notify={notify} />
       ) : known === "mensagens" ? (

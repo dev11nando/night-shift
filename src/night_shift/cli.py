@@ -578,6 +578,7 @@ def serve(
         outreach_daily_limit=daily_outreach,
         make_candidate=make_candidate,
         profile_file=paths.profile_file,
+        cv_source=paths.cv_profile_file,
         form_questions=lambda slug, ext: greenhouse_questions(http, slug, ext),
     )
     uvicorn.run(web_app, host="127.0.0.1", port=port, log_level="warning")

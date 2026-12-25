@@ -97,7 +97,7 @@ export interface Preferences {
 export interface Profile {
   name: string;
   preferences: Preferences;
-  cvs: { stack: string; lang: string; name: string }[];
+  cvs: { stack: string; lang: string; name: string | null; editable: boolean }[];
 }
 
 export interface Engine {
@@ -212,6 +212,41 @@ export interface CompanyDetail {
   }[];
 }
 
+export interface Bullet {
+  id: string;
+  text: string;
+  tags: string[];
+}
+
+export interface Cv {
+  headline: string;
+  contact: { phone: string | null; location: string | null; linkedin: string | null; github: string | null };
+  summary: string;
+  experiences: { company: string; role: string; period: string; bullets: Bullet[] }[];
+  projects: { name: string; context: string | null; period: string | null; bullets: Bullet[] }[];
+  education: { school: string; course: string; period: string | null }[];
+  courses: string[];
+  skills: string[];
+  languages: { name: string; level: string }[];
+}
+
+export interface CvDoc {
+  cv: Cv;
+  version: string;
+  name: string;
+  email: string;
+  has_other: boolean;
+  gaps: string[];
+}
+
+export interface CvPreview {
+  image: string;
+  pages: number;
+  scale: number;
+  dropped_courses: boolean;
+  trimmed_bullets: number;
+}
+
 export interface Filters {
   view: View;
   q: string;
@@ -261,6 +296,10 @@ export const api = {
   profile: () => call<Profile>("/profile"),
   savePreferences: (p: Preferences) =>
     call<{ preferences: Preferences; back: number; cut: number }>("/profile/preferences", p),
+  cv: (stack: string, lang: string) => call<CvDoc>(`/cv/${stack}/${lang}`),
+  previewCv: (stack: string, lang: string, cv: Cv) => call<CvPreview>(`/cv/${stack}/${lang}/preview`, cv),
+  saveCv: (stack: string, lang: string, cv: Cv, version: string) =>
+    call<CvDoc>(`/cv/${stack}/${lang}`, { cv, version }),
   messages: (view: MessageView) => call<MessagesData>(`/messages?view=${view}`),
   editMessage: (id: number, m: MessageText) => call<Message>(`/messages/${id}`, m),
   decideMessage: (id: number, action: MessageAction) => call<Message>(`/messages/${id}/decision`, { action }),
