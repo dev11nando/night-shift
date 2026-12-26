@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type BoardData, type Stage, type Tracking } from "./api";
 import type { Notify } from "./App";
+import { Contacts } from "./Contacts";
 import { day, safeUrl, STATUS } from "./format";
 
 interface Props {
@@ -49,13 +50,14 @@ export function TrackingPanel({ jobId, columns, onMove, onClose, notify }: Props
             {t.company_id ? <a href={`#/empresas/${t.company_id}`}>{t.company}</a> : t.company}
           </p>
           {t.closed && <p className="muted">A vaga saiu do ar. Sua candidatura pode seguir valendo.</p>}
-          {url && (
-            <p>
+          <p className="links">
+            <a href={`#/entrevista/${jobId}`}>Preparar entrevista</a>
+            {url && (
               <a href={url} target="_blank" rel="noopener">
                 Abrir vaga
               </a>
-            </p>
-          )}
+            )}
+          </p>
 
           <label className="field">
             Etapa
@@ -70,6 +72,8 @@ export function TrackingPanel({ jobId, columns, onMove, onClose, notify }: Props
 
           <NextAction key={`${t.next_action}-${t.next_action_on}`} tracking={t} busy={change.isPending}
             save={(text, on) => change.mutate(() => api.setNext(jobId, text, on))} />
+
+          <Contacts company={t.company} />
 
           <h2>Histórico</h2>
           <form

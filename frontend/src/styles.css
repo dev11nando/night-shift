@@ -184,3 +184,9 @@ th { font-weight: 600; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .pay { margin-left: auto; font-variant-numeric: tabular-nums; }
 .by-source { padding: 0 1.25rem .9rem; }
+
+blockquote { margin: .4rem 0; padding: .1rem 0 .1rem .8rem; border-left: 3px solid var(--accent); }
+.gaps { padding-left: 1.2rem; }
+.gaps li { margin: .35rem 0; }
+.question-card { padding: .5rem 0; border-top: 1px solid var(--border); }
+.page .question-card summary { margin-top: 0; }

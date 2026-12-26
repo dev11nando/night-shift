@@ -39,6 +39,7 @@ beforeEach(() => {
       else if (body.action) queue = queue.filter((j) => j.id !== id);
       return reply(body.action ? counts : { message: "Salva: resposta" });
     }
+    if (path.startsWith("/api/contacts")) return reply({ total: 0, items: [] });
     if (path.startsWith("/api/desk")) return reply({ jobs: queue, counts });
     if (path.startsWith("/api/run"))
       return reply({ id: 1, running: false, stage: null, item: null, status: "success", counters: {}, errors: [], finished_at: null, can_start: true, can_stop: true, awaiting_score: 4 });

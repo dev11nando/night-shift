@@ -36,7 +36,7 @@ assinatura, sem chave de API. O consumo entra nos limites do seu plano.
 
 ```powershell
 winget install Anthropic.ClaudeCode
-claude          # num terminal novo: faça login com a conta da assinatura e saia com /exit
+claude auth login   # num terminal novo; repita se o painel avisar que o login venceu
 ```
 
 Alternativa local (`llm.provider: ollama`): instale o [Ollama](https://ollama.com) e rode
@@ -74,6 +74,13 @@ Em **Candidaturas**, arraste o cartão quando a vaga mudar de etapa (`z` desfaz)
 ver o histórico, anotar e definir a próxima ação com prazo. Uma semana sem resposta e sem próxima
 ação, o cartão avisa que é hora de cobrar; o número no menu conta esses casos.
 Em **Empresas**, cada empresa junta vagas, candidaturas, mensagens e contato.
+
+### Entrevistas e contatos
+
+No cartão da candidatura, **Preparar entrevista** monta os temas para revisar, perguntas prováveis e
+o que perguntar à empresa, só com fatos do seu CV; o que a vaga cobra e você não tem aparece em
+"Para estudar antes". Em **Meu perfil**, importe o `Connections.csv` do LinkedIn (você mesmo pede o
+arquivo a eles) para ver quem conhece em cada empresa. Os contatos ficam só neste computador.
 
 ### Mensagens
 

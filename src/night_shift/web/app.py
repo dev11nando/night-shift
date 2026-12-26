@@ -17,6 +17,7 @@ from night_shift.web.api import build_api
 from night_shift.web.cv_api import build_cv_api
 from night_shift.web.extension_api import build_extension_api
 from night_shift.web.frontend import DIST, NOT_BUILT
+from night_shift.web.interview_api import Interviewer, build_interview_api
 from night_shift.web.messages_api import build_messages_api
 from night_shift.web.profile_api import build_profile_api
 from night_shift.web.system_api import build_system_api
@@ -48,6 +49,7 @@ def create_app(
     form_questions: Callable[[str, str], list[Question]] | None = None,
     profile_file: Path | None = None,
     cv_source: Callable[[str, str], Path] | None = None,
+    interviewer: Interviewer | None = None,
     frontend_dir: Path = DIST,
 ) -> FastAPI:
     """``auto_threshold``: nota mínima para uma vaga de fonte de baixo risco ir para a fila
@@ -73,6 +75,7 @@ def create_app(
     )
     app.include_router(build_tracking_api(sessions))
     app.include_router(build_messages_api(sessions, cv_dir))
+    app.include_router(build_interview_api(sessions, interviewer))
     app.include_router(
         build_profile_api(
             sessions,

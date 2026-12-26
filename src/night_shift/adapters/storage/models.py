@@ -178,6 +178,30 @@ class JobNote(Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
+class InterviewMaterial(Base):
+    """Material de entrevista de uma vaga (application/interview.py), escrito quando você pede."""
+
+    __tablename__ = "interview_materials"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), unique=True)
+    content: Mapped[dict[str, Any]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Contact(Base):
+    """Contato seu no LinkedIn, do arquivo que você exportou. Sem e-mail, de propósito."""
+
+    __tablename__ = "contacts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    company: Mapped[str] = mapped_column(String(200))
+    position: Mapped[str | None] = mapped_column(String(200))
+    url: Mapped[str | None] = mapped_column(String(500))
+    connected_on: Mapped[date | None]
+
+
 class Outreach(Base):
     __tablename__ = "outreach"
 

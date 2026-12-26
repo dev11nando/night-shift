@@ -25,6 +25,13 @@ from night_shift.adapters.storage.outreach import OutreachRepository
 from night_shift.adapters.storage.repository import JobRepository, to_posting
 from night_shift.application.apply import build_candidate
 from night_shift.application.documents import job_language
+from night_shift.application.interview import SYSTEM as INTERVIEW_SYSTEM
+from night_shift.application.interview import (
+    InterviewDraft,
+    InterviewPrep,
+    build_prep,
+    interview_prompt,
+)
 from night_shift.application.keywords import KeywordEmbedder
 from night_shift.application.pipeline import Pipeline
 from night_shift.config import (
@@ -42,6 +49,7 @@ from night_shift.config import (
 from night_shift.domain.cv import default_cv, translation_problems
 from night_shift.domain.enums import RunStatus
 from night_shift.domain.filters import HardFilter
+from night_shift.domain.job import JobPosting
 from night_shift.domain.naming import stable_cv_name
 from night_shift.paths import STACK_FILES, ProjectPaths
 from night_shift.ports import SourceError
@@ -300,14 +308,18 @@ def _rank_steps(
     ]
 
 
+def _documents_llm(llm_cfg: LLMConfig):
+    """LLM que escreve textos: carta e material de entrevista."""
+    if llm_cfg.provider == "ollama":
+        return OllamaLLM(llm_cfg.ollama_url, llm_cfg.local_model, think=llm_cfg.think)
+    return ClaudeCLI(llm_cfg.documents_model, executable=llm_cfg.claude_executable)
+
+
 def _docs_steps(paths: ProjectPaths, profile: Profile, pipeline: Pipeline, limit: int | None):
     cv = _cv_by_stack(paths)
     cv_en = _cv_by_stack(paths, "en") or None
     llm_cfg = profile.llm
-    if llm_cfg.provider == "ollama":
-        llm = OllamaLLM(llm_cfg.ollama_url, llm_cfg.local_model, think=llm_cfg.think)
-    else:
-        llm = ClaudeCLI(llm_cfg.documents_model, executable=llm_cfg.claude_executable)
+    llm = _documents_llm(llm_cfg)
     minutes = llm_cfg.time_budget_minutes
 
     def render(tailored, out, lang="pt"):
@@ -562,6 +574,13 @@ def serve(
             level=job.level if job else None,
         )
 
+    def interviewer(job: JobPosting, about: str | None) -> InterviewPrep:
+        stack_cv = paths.cv_profile_file(job.stack) if job.stack in STACK_FILES else None
+        cv = load_cv(stack_cv if stack_cv and stack_cv.exists() else paths.cv_file)
+        prompt = interview_prompt(cv, job, about, job_language(job))
+        llm = _documents_llm(load_profile(paths.profile_file).llm)
+        return build_prep(llm.complete_json(INTERVIEW_SYSTEM, prompt, InterviewDraft), cv, job)
+
     web_app = create_app(
         pipeline.sessions,
         auto_threshold=threshold,
@@ -575,6 +594,7 @@ def serve(
         make_candidate=make_candidate,
         profile_file=paths.profile_file,
         cv_source=paths.cv_profile_file,
+        interviewer=interviewer,
         form_questions=lambda slug, ext: greenhouse_questions(http, slug, ext),
     )
     uvicorn.run(web_app, host="127.0.0.1", port=port, log_level="warning")

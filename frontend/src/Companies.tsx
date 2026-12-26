@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api, type CompanyRow, type MessageView } from "./api";
+import { Contacts } from "./Contacts";
 import { scoreClass } from "./Desk";
 import { day, safeUrl, STATUS } from "./format";
 import { useKeys } from "./keys";
@@ -126,6 +127,8 @@ function Company({ id }: { id: number }) {
             );
           })}
         </ul>
+
+        <Contacts company={c.name} explain />
 
         <h2>Mensagens</h2>
         {c.messages.length === 0 && <p className="muted">Nenhuma mensagem escrita para esta empresa.</p>}

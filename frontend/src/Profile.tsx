@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, type Answers, type Preferences, type Profile as ProfileData } from "./api";
 import type { Notify } from "./App";
+import { ContactsImport } from "./Contacts";
 import { STACKS } from "./format";
 
 export function Profile({ notify }: { notify: Notify }) {
@@ -28,6 +29,8 @@ export function Profile({ notify }: { notify: Notify }) {
           <Cvs cvs={profile.data.cvs} />
         </>
       )}
+
+      <ContactsImport notify={notify} />
     </main>
   );
 }

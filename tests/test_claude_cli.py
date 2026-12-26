@@ -55,9 +55,16 @@ def test_falls_back_to_result_text_with_fences():
     assert (fit.score, fit.red_flags) == (40, [])
 
 
-def test_not_logged_in_is_unavailable_with_hint():
-    out = result(is_error=True, result="Not logged in · Please run /login")
-    with pytest.raises(LLMUnavailable, match="faça login"):
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Not logged in · Please run /login",
+        "Failed to authenticate: this login reached its time limit and cannot be renewed.",
+    ],
+)
+def test_not_logged_in_is_unavailable_with_hint(text):
+    out = result(is_error=True, result=text)
+    with pytest.raises(LLMUnavailable, match="claude auth login"):
         ClaudeCLI(runner=runner_returning(out, returncode=1)).complete_json("s", "p", JobFit)
 
 
