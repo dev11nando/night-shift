@@ -74,7 +74,7 @@ def add_job(s, ext, *statuses, source=Source.GREENHOUSE, answers=None, **kw):
 
 
 def test_old_addresses_lead_to_the_new_screens(client):
-    for old, new in MOVED.items():
+    for old, new in {"/": "/app/", **MOVED}.items():
         r = client.get(old, follow_redirects=False)
         assert r.status_code == 307 and r.headers["location"] == new
     assert client.get("/healthz").json()["ok"] is True

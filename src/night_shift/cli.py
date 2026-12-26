@@ -9,6 +9,7 @@ from pathlib import Path
 import typer
 
 from night_shift import __version__
+from night_shift.adapters.gmail.auth import GmailAuth
 from night_shift.adapters.llm.claude_cli import ClaudeCLI, find_executable
 from night_shift.adapters.llm.ollama import OllamaEmbedder, OllamaLLM
 from night_shift.adapters.questions import greenhouse_questions
@@ -595,6 +596,8 @@ def serve(
         profile_file=paths.profile_file,
         cv_source=paths.cv_profile_file,
         interviewer=interviewer,
+        gmail=GmailAuth(paths.secrets_dir),
+        sender_name=lambda: load_profile(paths.profile_file).short_name,
         form_questions=lambda slug, ext: greenhouse_questions(http, slug, ext),
     )
     uvicorn.run(web_app, host="127.0.0.1", port=port, log_level="warning")

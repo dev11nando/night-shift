@@ -208,7 +208,12 @@ class Outreach(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
     to_address: Mapped[str | None] = mapped_column(String(320))  # None = só LinkedIn
-    gmail_draft_id: Mapped[str | None] = mapped_column(String(200))
+    gmail_draft_id: Mapped[str | None] = mapped_column(String(200))  # some quando é enviado
+    gmail_thread_id: Mapped[str | None] = mapped_column(String(200))
+    reply_at: Mapped[datetime | None]  # a mensagem recebida mais nova que já vimos
+    reply_kind: Mapped[str | None] = mapped_column(String(10))  # reply | auto | bounce
+    reply_from: Mapped[str | None] = mapped_column(String(300))
+    reply_snippet: Mapped[str | None] = mapped_column(Text)
     subject: Mapped[str] = mapped_column(String(300))
     body: Mapped[str] = mapped_column(Text)  # versão e-mail
     status: Mapped[OutreachStatus] = mapped_column(

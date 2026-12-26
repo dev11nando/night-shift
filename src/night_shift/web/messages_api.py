@@ -1,4 +1,5 @@
-"""API das mensagens para empresas sem vaga aberta. Nada aqui envia: quem envia é você."""
+"""API das mensagens para empresas sem vaga aberta. Nada aqui envia; o envio, com o seu clique,
+fica em web/gmail_api.py."""
 
 import re
 from collections.abc import Iterator
@@ -30,6 +31,13 @@ ACTIONS = {
 ADDRESS = re.compile(r"[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+")
 
 
+class Reply(BaseModel):
+    at: UtcTime
+    kind: Literal["reply", "auto", "bounce"]
+    sender: str
+    text: str  # só o começo, como o Gmail mostra na lista
+
+
 class MessageRow(BaseModel):
     id: int
     company_id: int
@@ -43,6 +51,9 @@ class MessageRow(BaseModel):
     status: str
     created_at: UtcTime
     sent_at: UtcTime | None
+    gmail_draft: bool  # tem rascunho no Gmail
+    gmail_thread: str | None
+    reply: Reply | None
 
 
 class Messages(BaseModel):
@@ -67,6 +78,17 @@ class MessageAction(BaseModel):
     action: Literal["sent", "discard", "replied", "undo"]
 
 
+def left_by_gmail(o: Outreach) -> bool:
+    """Saiu mesmo, então não dá para "desfazer"."""
+    return bool(o.gmail_thread_id) and not o.gmail_draft_id and o.status is OutreachStatus.SENT
+
+
+def outreach_cv(cv_dir: Path | None) -> Path | None:
+    """CV Python em português (código 11), o que vai anexo nestes e-mails."""
+    found = sorted(cv_dir.glob("cv_*_11[0-9][0-9][0-9].pdf")) if cv_dir else []
+    return found[0] if found else None
+
+
 def message_row(o: Outreach) -> MessageRow:
     c = o.company
     source = c.contact_source_url or ""
@@ -84,6 +106,13 @@ def message_row(o: Outreach) -> MessageRow:
         status=o.status,
         created_at=o.created_at,
         sent_at=o.sent_at,
+        gmail_draft=bool(o.gmail_draft_id),
+        gmail_thread=o.gmail_thread_id,
+        reply=Reply(
+            at=o.reply_at, kind=o.reply_kind, sender=o.reply_from or "", text=o.reply_snippet or ""
+        )
+        if o.reply_kind and o.reply_at
+        else None,
     )
 
 
@@ -97,11 +126,6 @@ def build_messages_api(sessions: sessionmaker[Session], cv_dir: Path | None = No
 
     # scope="function": grava antes de responder (ver web/api.py).
     Db = Annotated[Session, Depends(session, scope="function")]
-
-    def cv_name() -> str | None:
-        """CV Python em português (código 11), o que vai anexo nestes e-mails."""
-        found = sorted(cv_dir.glob("cv_*_11[0-9][0-9][0-9].pdf")) if cv_dir else []
-        return found[0].name if found else None
 
     def existing(s: Session, message_id: int) -> Outreach:
         row = s.get(Outreach, message_id)
@@ -122,7 +146,7 @@ def build_messages_api(sessions: sessionmaker[Session], cv_dir: Path | None = No
                 "enviadas": counts.get("sent", 0) + counts.get("replied", 0),
                 "descartadas": counts.get("discarded", 0),
             },
-            cv_name=cv_name(),
+            cv_name=cv.name if (cv := outreach_cv(cv_dir)) else None,
         )
 
     @api.post("/{message_id}", dependencies=write)
@@ -141,6 +165,8 @@ def build_messages_api(sessions: sessionmaker[Session], cv_dir: Path | None = No
     def decide(s: Db, message_id: int, body: MessageAction) -> MessageRow:
         row, repo = existing(s, message_id), OutreachRepository(s)
         if body.action == "undo":
+            if left_by_gmail(row):
+                raise HTTPException(409, "este e-mail já saiu pelo Gmail; não dá para desfazer")
             repo.undo(row)
         else:
             status, allowed = ACTIONS[body.action]

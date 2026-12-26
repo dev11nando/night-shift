@@ -87,6 +87,11 @@ arquivo a eles) para ver quem conhece em cada empresa. Os contatos ficam só nes
 E-mails para empresas sem vaga aberta. Ajuste o texto na tela, **Abrir no Gmail** (`1`), anexe o CV
 (tem link para baixar), envie e aperte **Já enviei** (`e`). Nada sai sozinho.
 
+Com o Gmail ligado (**Meu perfil → Gmail**, com o passo a passo), o botão vira **Enviar**: mostra para
+quem vai, de qual conta e com qual CV, e só envia quando você confirma. As respostas, e o aviso de
+que um e-mail não chegou, aparecem na própria tela. O acesso fica em `secrets/`, cifrado pelo Windows
+e fora do git; o sistema só abre as conversas que começaram aqui.
+
 ### Meu perfil e Motor
 
 Em **Meu perfil** ficam as respostas dos formulários, as preferências (níveis, modelo, pretensão,

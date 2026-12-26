@@ -3,13 +3,14 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from night_shift import __version__
+from night_shift.adapters.gmail.auth import GmailAuth
 from night_shift.adapters.questions import Question
 from night_shift.adapters.storage.models import Job
 from night_shift.domain.candidate import Candidate
@@ -17,6 +18,7 @@ from night_shift.web.api import build_api
 from night_shift.web.cv_api import build_cv_api
 from night_shift.web.extension_api import build_extension_api
 from night_shift.web.frontend import DIST, NOT_BUILT
+from night_shift.web.gmail_api import build_gmail_api
 from night_shift.web.interview_api import Interviewer, build_interview_api
 from night_shift.web.messages_api import build_messages_api
 from night_shift.web.profile_api import build_profile_api
@@ -25,7 +27,6 @@ from night_shift.web.tracking_api import build_tracking_api
 
 # Endereços do painel antigo, que podem estar nos seus favoritos.
 MOVED = {
-    "/": "/app/",
     "/fila": "/app/",
     "/ao-vivo": "/app/#/motor",
     "/funil": "/app/#/candidaturas",
@@ -50,6 +51,8 @@ def create_app(
     profile_file: Path | None = None,
     cv_source: Callable[[str, str], Path] | None = None,
     interviewer: Interviewer | None = None,
+    gmail: GmailAuth | None = None,
+    sender_name: Callable[[], str] = str,
     frontend_dir: Path = DIST,
 ) -> FastAPI:
     """``auto_threshold``: nota mínima para uma vaga de fonte de baixo risco ir para a fila
@@ -75,6 +78,8 @@ def create_app(
     )
     app.include_router(build_tracking_api(sessions))
     app.include_router(build_messages_api(sessions, cv_dir))
+    if gmail is not None:
+        app.include_router(build_gmail_api(sessions, gmail, cv_dir, sender_name))
     app.include_router(build_interview_api(sessions, interviewer))
     app.include_router(
         build_profile_api(
@@ -97,6 +102,13 @@ def create_app(
     @app.get("/healthz")
     def healthz():
         return {"ok": True, "version": __version__}
+
+    @app.get("/", include_in_schema=False)
+    def root(request: Request):
+        # Só o login do Google volta para a raiz com ``state`` (ver web/gmail_api.py).
+        if "state" in request.query_params:
+            return RedirectResponse(f"/api/gmail/callback?{request.url.query}")
+        return RedirectResponse("/app/")
 
     def moved(to: str) -> Callable[[], RedirectResponse]:
         return lambda: RedirectResponse(to)

@@ -8,7 +8,7 @@ import { App } from "./App";
 const message = (id: number, company: string, to: string | null = "vagas@x.com"): Message => ({
   id, company, to, company_id: id, about: null, contact_source: null, linkedin_url: "https://l.com",
   subject: "Backend Python", body: "Sou Ana.\n\nAtenciosamente", status: "draft",
-  created_at: "2026-01-01T12:00:00Z", sent_at: null,
+  created_at: "2026-01-01T12:00:00Z", sent_at: null, gmail_draft: false, gmail_thread: null, reply: null,
 });
 let all: Message[];
 let posts: { path: string; body: any }[];

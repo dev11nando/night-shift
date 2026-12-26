@@ -66,6 +66,11 @@ class ProjectPaths:
         return self.data_dir / "browser-profile"
 
     @property
+    def secrets_dir(self) -> Path:
+        """Acesso ao Gmail (gitignored; o token fica cifrado pelo Windows)."""
+        return self.root / "secrets"
+
+    @property
     def companies_file(self) -> Path:
         return self.config_dir / "companies.yaml"
 

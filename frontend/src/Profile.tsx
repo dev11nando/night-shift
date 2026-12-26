@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, type Answers, type Preferences, type Profile as ProfileData } from "./api";
 import type { Notify } from "./App";
 import { ContactsImport } from "./Contacts";
+import { GmailSetup } from "./Gmail";
 import { STACKS } from "./format";
 
 export function Profile({ notify }: { notify: Notify }) {
@@ -30,6 +31,7 @@ export function Profile({ notify }: { notify: Notify }) {
         </>
       )}
 
+      <GmailSetup notify={notify} />
       <ContactsImport notify={notify} />
     </main>
   );
