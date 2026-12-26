@@ -1,7 +1,7 @@
 # Evolução do night-shift
 
 Escrito em 25/12/2026. Mapa do que dá para automatizar e plano do sistema com front e back.
-**Status: aprovado em 25/12/2026; fases A, B, C e E entregues (na B, falta testar Gupy e BTG no seu navegador). Da D, a tela de Mensagens existe; falta ligar o Gmail (rascunho com CV, envio e respostas), que precisa do seu login.** O escopo original continua em [ESCOPO.md](ESCOPO.md).
+**Status: aprovado em 25/12/2026; fases A, B, C, E e F entregues (na B, falta testar Gupy e BTG no seu navegador). Da D, a tela de Mensagens existe; falta ligar o Gmail (rascunho com CV, envio e respostas), que precisa do seu login.** O escopo original continua em [ESCOPO.md](ESCOPO.md).
 
 ## 1. Onde estamos
 

@@ -6,6 +6,7 @@ import { Companies } from "./Companies";
 import { CvEditor } from "./CvEditor";
 import { Desk } from "./Desk";
 import { Engine } from "./Engine";
+import { Interview } from "./Interview";
 import { useKeys } from "./keys";
 import { Market } from "./Market";
 import { Messages } from "./Messages";
@@ -76,7 +77,8 @@ function Shell({ onOff }: { onOff: (report: string[]) => void }) {
     return true;
   });
 
-  const known = page in TITLES ? page : "";
+  // O material de entrevista é uma página dentro de Candidaturas.
+  const known = page === "entrevista" ? "candidaturas" : page in TITLES ? page : "";
   useEffect(() => {
     document.title = `${TITLES[known]} · night-shift`;
   }, [known]);
@@ -111,7 +113,9 @@ function Shell({ onOff }: { onOff: (report: string[]) => void }) {
         <RunBar notify={notify} />
       </header>
 
-      {known === "candidaturas" ? (
+      {page === "entrevista" && id ? (
+        <Interview key={id} jobId={Number(id)} notify={notify} />
+      ) : known === "candidaturas" ? (
         <Board notify={notify} open={id ? Number(id) : null} />
       ) : known === "empresas" ? (
         <Companies selected={id ? Number(id) : null} />

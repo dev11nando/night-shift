@@ -22,8 +22,12 @@ DEFAULT_EXECUTABLE = "claude"
 # Mensagens que significam "não adianta tentar a próxima vaga agora".
 _FATAL_PATTERNS = re.compile(
     r"not logged in|/login|invalid api key|usage limit|rate limit|limit reached|"
-    r"credit balance|overloaded|authentication",
+    r"credit balance|overloaded|authenticat|auth login",
     re.IGNORECASE,
+)
+
+LOGIN_NEEDED = (
+    "o login do Claude neste computador não vale mais; rode `claude auth login` no terminal"
 )
 
 Runner = Callable[[list[str], str, Path, float], subprocess.CompletedProcess]
@@ -125,10 +129,9 @@ class ClaudeCLI:
         if out.get("is_error"):
             detail = str(out.get("result") or out.get("terminal_reason") or "erro desconhecido")
             if _FATAL_PATTERNS.search(detail):
-                hint = (
-                    " (rode `claude` uma vez no terminal e faça login)" if "login" in detail else ""
-                )
-                raise LLMUnavailable(f"Claude CLI: {detail}{hint}")
+                if "login" in detail or "authenticat" in detail:
+                    raise LLMUnavailable(LOGIN_NEEDED)
+                raise LLMUnavailable(f"Claude CLI: {detail}")
             raise ClaudeCLIError(detail[:300])
 
         payload = out.get("structured_output")

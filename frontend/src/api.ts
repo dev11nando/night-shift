@@ -225,6 +225,38 @@ export interface CompanyDetail {
   }[];
 }
 
+interface Evidenced {
+  /** Frases do seu CV; vazio quando a vaga pede e você não tem. */
+  evidence: string[];
+}
+
+export interface InterviewData {
+  title: string;
+  company: string;
+  url: string;
+  prep: {
+    focus: string;
+    topics: (Evidenced & { name: string; review: string })[];
+    questions: (Evidenced & { question: string; tip: string })[];
+    ask: string[];
+  } | null;
+  created_at: string | null;
+  working: boolean;
+  can_write: boolean;
+}
+
+export interface ContactsData {
+  total: number;
+  items: {
+    id: number;
+    name: string;
+    company: string;
+    position: string | null;
+    url: string | null;
+    connected_on: string | null;
+  }[];
+}
+
 export interface Pending {
   applications: number;
   messages: number;
@@ -295,15 +327,17 @@ export interface Filters {
 }
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
+  const payload = body === undefined ? undefined : JSON.stringify(body);
   const init: RequestInit =
     body === undefined
       ? {}
       : {
           method: "POST",
           // Termina de gravar mesmo se você trocar de página logo depois da tecla.
-          keepalive: true,
+          // O navegador recusa keepalive em corpo acima de 64 KB (o arquivo de contatos).
+          keepalive: payload!.length < 20_000,
           headers: { "Content-Type": "application/json", "X-Night-Shift": "1" },
-          body: JSON.stringify(body),
+          body: payload,
         };
   let res: Response;
   try {
@@ -343,6 +377,11 @@ export const api = {
   messages: (view: MessageView) => call<MessagesData>(`/messages?view=${view}`),
   editMessage: (id: number, m: MessageText) => call<Message>(`/messages/${id}`, m),
   decideMessage: (id: number, action: MessageAction) => call<Message>(`/messages/${id}/decision`, { action }),
+  interview: (jobId: number) => call<InterviewData>(`/jobs/${jobId}/interview`),
+  writeInterview: (jobId: number) => call<InterviewData>(`/jobs/${jobId}/interview`, {}),
+  contacts: (company: string) => call<ContactsData>(`/contacts?${new URLSearchParams({ company })}`),
+  importContacts: (csv: string) => call<{ total: number }>("/contacts", { csv }),
+  clearContacts: () => call<{ total: number }>("/contacts/clear", {}),
   pending: () => call<Pending>("/pending"),
   market: () => call<MarketData>("/market"),
   system: () => call<{ schedule: string | null; can_turn_off: boolean }>("/system"),

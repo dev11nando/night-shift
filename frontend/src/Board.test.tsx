@@ -49,6 +49,7 @@ beforeEach(() => {
         tracking = { ...tracking, notes: [{ id: 1, at: "2026-01-02T12:00:00Z", text: body.text }] };
       return reply({ ...tracking, stage });
     }
+    if (path.startsWith("/api/contacts")) return reply({ total: 0, items: [] });
     if (path === "/api/board") return reply(board());
     if (path === "/api/jobs/7/tracking") return reply({ ...tracking, stage });
     return reply({ id: 1, running: false, counters: {}, errors: [], can_start: true, can_stop: true, awaiting_score: 0 });

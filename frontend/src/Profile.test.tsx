@@ -21,6 +21,7 @@ beforeEach(() => {
       posts.push({ path, body });
       return reply(path.endsWith("/preferences") ? { preferences: body, back: 3, cut: 0 } : { message: "Salva: Visto" });
     }
+    if (path.startsWith("/api/contacts")) return reply({ total: 0, items: [] });
     if (path === "/api/profile") return reply({ name: "Ana", preferences, cvs: [{ stack: "ia", lang: "en", name: "cv_1.pdf", editable: true }] });
     if (path === "/api/answers")
       return reply({

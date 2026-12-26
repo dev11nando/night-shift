@@ -1,4 +1,5 @@
 import type { Action, JobDetail } from "./api";
+import { Contacts } from "./Contacts";
 import { day, salary, snoozeOptions, STACKS } from "./format";
 import { FormGuide } from "./FormGuide";
 
@@ -102,6 +103,7 @@ export function Detail(props: Props) {
             </>
           )}
         </dl>
+        <Contacts company={job.company} />
 
         {pending && job.has_form && <FormGuide jobId={job.id} notify={notify} />}
 
@@ -154,6 +156,7 @@ export function Detail(props: Props) {
 }
 
 function assisted(a: NonNullable<JobDetail["apply"]>): string {
+  if (!a.sent && a.filled === 0) return "O site não deixou preencher sozinho; faça por aqui.";
   const fields = `${a.filled} ${a.filled === 1 ? "campo preenchido" : "campos preenchidos"}`;
   return [
     a.sent ? "Enviada com o night-shift" : "Formulário preenchido, sem envio",
