@@ -1,4 +1,4 @@
-"""Dados da página /ao-vivo: a execução atual (ou a última) vista de perto."""
+"""Dados do Motor: a execução atual (ou a última) vista de perto."""
 
 from datetime import UTC, datetime
 from pathlib import Path

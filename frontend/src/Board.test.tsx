@@ -24,6 +24,7 @@ const board = (): BoardData => ({
     }],
   })),
   steps: [{ label: "Aplicadas", reached: 1, rate: null }, { label: "Resposta", reached: 0, rate: 0 }],
+  sources: [{ source: "greenhouse", reached: [1, 0] }], messages_sent: 3, messages_replied: 1,
 });
 
 beforeEach(() => {

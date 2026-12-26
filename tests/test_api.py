@@ -136,13 +136,12 @@ def test_decisions_move_between_views_and_undo(client, ids):
     assert decide(client, 999, "discard").status_code == 404
 
 
-def test_snoozed_job_leaves_both_panels_and_comes_back(client, sessions, ids):
+def test_snoozed_job_leaves_the_queue_and_comes_back(client, sessions, ids):
     assert decide(client, ids["top"], "snooze", in_days(2)).json()["adiadas"] == 1
     decide(client, ids["link"], "snooze", in_days(1))
     assert ids["top"] not in listed(client)
     assert listed(client, view="conferir") == []
     assert listed(client, view="adiadas") == [ids["link"], ids["top"]]
-    assert "Backend Python" not in client.get("/fila").text
     with sessions.begin() as s:
         s.get(Job, ids["top"]).snoozed_until = utcnow() - timedelta(minutes=1)
     assert listed(client)[0] == ids["top"], "volta sozinha"
@@ -172,12 +171,10 @@ def test_writes_need_the_app_header_and_a_local_host(client, sessions, ids):
     # DNS rebinding: um domínio de fora apontado para 127.0.0.1.
     evil = {"Host": "evil.example"}
     assert client.get("/api/desk", headers=evil).status_code == 400
-    assert client.get("/respostas", headers=evil).status_code == 400
     assert "access-control-allow-origin" not in client.get("/api/desk").headers
 
 
-@pytest.mark.parametrize("path", ["/api/jobs/{}/decision", "/jobs/{}/discard"])
-def test_data_is_saved_before_the_answer_goes_out(sessions, ids, path):
+def test_data_is_saved_before_the_answer_goes_out(sessions, ids):
     """Se a gravação falha, a tela precisa saber: nunca 200 antes do commit."""
 
     def broken(session):
@@ -187,9 +184,7 @@ def test_data_is_saved_before_the_answer_goes_out(sessions, ids, path):
     event.listen(sessions.class_, "before_commit", broken)
     try:
         r = client.post(
-            path.format(ids["top"]),
-            json={"action": "discard"},
-            headers=WRITE | {"HX-Request": "true"},
+            f"/api/jobs/{ids['top']}/decision", json={"action": "discard"}, headers=WRITE
         )
     finally:
         event.remove(sessions.class_, "before_commit", broken)
@@ -255,7 +250,7 @@ def test_run_start_and_stop(client, make_client):
 
 
 def test_app_page_with_and_without_build(client, sessions, tmp_path):
-    missing = client.get("/app")
+    missing = client.get("/app/")
     assert missing.status_code == 503 and "Node" in missing.text
     dist = tmp_path / "dist"
     dist.mkdir()
@@ -282,7 +277,7 @@ def test_front_is_built_only_when_the_source_changed(source, tmp_path):
             dist.mkdir(exist_ok=True)
             (dist / "index.html").write_text("ok")
 
-    assert ensure_built(source, dist, lambda: "npm", run) == "Mesa compilada."
+    assert ensure_built(source, dist, lambda: "npm", run) == "Tela compilada."
     assert calls == ["ci", "run"]
     assert ensure_built(source, dist, lambda: "npm", run) is None
     later = (dist / "index.html").stat().st_mtime + 10

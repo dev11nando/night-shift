@@ -3,6 +3,7 @@
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
@@ -11,6 +12,8 @@ from night_shift.adapters.storage.models import Application, Job, JobNote, Outre
 from night_shift.domain.enums import ApplicationStatus, OutreachStatus
 
 APPLIED = (ApplicationStatus.APPLIED_MANUAL, ApplicationStatus.AUTO_APPLIED)
+
+FOLLOW_UP = timedelta(days=7)
 
 # (chave, rótulo, status que contam como "estar nesta etapa")
 STAGES: list[tuple[str, str, tuple[ApplicationStatus, ...]]] = [
@@ -96,6 +99,20 @@ class FunnelRepository:
         rows = [Conversion("Total", by_label.pop("Total", [0] * len(STAGES)))]
         rows += [Conversion(label, counts) for label, counts in sorted(by_label.items())]
         return rows
+
+    def needing_you(self, today: date | None = None) -> int:
+        """Candidaturas com a próxima ação vencendo hoje (ou vencida) e as que estão há uma
+        semana sem resposta e sem próxima ação. Mesma regra do aviso no cartão do quadro."""
+        today = today or date.today()
+
+        def needs(app: Application) -> bool:
+            if app.next_action:
+                return app.next_action_on is not None and app.next_action_on <= today
+            since = app.events[-1].at if app.events else app.updated_at
+            local = (since if since.tzinfo else since.replace(tzinfo=UTC)).astimezone().date()
+            return app.status in APPLIED and today - local >= FOLLOW_UP
+
+        return sum(needs(app) for app in self._apps())
 
     def outreach_stats(self) -> tuple[int, int]:
         """(enviadas, responderam) do outreach."""

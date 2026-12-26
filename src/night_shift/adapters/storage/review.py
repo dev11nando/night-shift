@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from statistics import median
 
 from sqlalchemy import func, or_, select
@@ -13,7 +13,6 @@ from night_shift.domain.enums import LINK_ONLY, SOURCE_RISK, ApplicationStatus, 
 from night_shift.domain.lanes import Lane, lane_for
 from night_shift.domain.text import fold
 
-ORDERS = ("nota", "recentes", "empresa")
 APPLIED = (ApplicationStatus.APPLIED_MANUAL, ApplicationStatus.AUTO_APPLIED)
 
 
@@ -23,8 +22,8 @@ class QueueCounts:
     manual: int
     applied: int
     discarded: int
-    links: int = 0  # vagas só com link, sem nota (aba "Para conferir")
-    closed: int = 0  # saíram do ar antes de você decidir (aba "Fechadas")
+    links: int = 0  # vagas só com link, sem nota ("Para conferir")
+    closed: int = 0  # saíram do ar antes de você decidir ("Fechadas")
 
     @property
     def queued(self) -> int:
@@ -57,9 +56,8 @@ class ReviewRepository:
             .where(Score.llm_score.is_not(None))
         )
 
-    def _pending(self, min_score: int = 0) -> Sequence[Score]:
+    def _pending(self) -> Sequence[Score]:
         q = self._scored().where(
-            Score.llm_score >= min_score,
             Job.closed_at.is_(None),
             _awake(),
             or_(Application.id.is_(None), Application.status == ApplicationStatus.QUEUED),
@@ -73,7 +71,6 @@ class ReviewRepository:
     def queue(
         self,
         lane: Lane | None = None,
-        min_score: int = 0,
         limit: int = 100,
         stack: str | None = None,
         search: str = "",
@@ -83,7 +80,7 @@ class ReviewRepository:
         com ``search`` no cargo ou na empresa (sem acento, sem caixa). Ordem: ``nota`` (maior
         primeiro), ``recentes`` (coletadas por último) ou ``empresa`` (A a Z). A fila é
         calculada na hora, então o filtro é em Python."""
-        pending = list(self._pending(min_score))
+        pending = list(self._pending())
         if lane is not None:
             pending = [sc for sc in pending if self.lane(sc) is lane]
         if stack:
@@ -172,26 +169,6 @@ class ReviewRepository:
         )
         return self.s.scalars(q.limit(limit)).unique().all()
 
-    def fresh_best(self, days: int = 7, limit: int = 5) -> list[Score]:
-        """Melhores vagas da fila que receberam nota nos últimos ``days`` dias."""
-        since = utcnow() - timedelta(days=days)
-        fresh = [sc for sc in self._pending() if sc.scored_at and _aware(sc.scored_at) >= since]
-        return fresh[:limit]
-
-    def awaiting_reply(self, days: int = 7) -> list[Application]:
-        """Candidaturas enviadas há ``days`` dias ou mais que continuam sem resposta: hora
-        de cobrar."""
-        cutoff = utcnow() - timedelta(days=days)
-        apps = self.s.scalars(
-            select(Application)
-            .options(joinedload(Application.job))
-            .where(Application.status.in_(APPLIED))
-        ).all()
-        return sorted(
-            (a for a in apps if _aware(a.applied_at or a.updated_at) <= cutoff),
-            key=lambda a: a.applied_at or a.updated_at,
-        )
-
     def decided(self, statuses: tuple[ApplicationStatus, ...], limit: int = 100) -> Sequence[Score]:
         q = (
             select(Score)
@@ -247,9 +224,6 @@ class ReviewRepository:
             self.s.flush()
         return job.score
 
-    def recent_runs(self, limit: int = 5) -> Sequence[Run]:
-        return self.s.scalars(select(Run).order_by(Run.started_at.desc()).limit(limit)).all()
-
     def latest_run(self) -> Run | None:
         return self.s.scalars(select(Run).order_by(Run.id.desc()).limit(1)).first()
 
@@ -257,13 +231,6 @@ class ReviewRepository:
         """Notas dadas a partir de ``since``, as mais recentes primeiro (feed ao vivo)."""
         q = self._scored().where(Score.scored_at >= since)
         return self.s.scalars(q.order_by(Score.scored_at.desc()).limit(limit)).unique().all()
-
-    def best_of_run(self, run: Run, limit: int = 5) -> Sequence[Score]:
-        """Melhores notas dadas durante uma execução."""
-        q = self._scored().where(Score.scored_at >= run.started_at)
-        if run.finished_at:
-            q = q.where(Score.scored_at <= run.finished_at)
-        return self.s.scalars(q.order_by(Score.llm_score.desc()).limit(limit)).unique().all()
 
     def salary_buckets(self) -> list[SalaryBucket]:
         """Mediana das faixas publicadas, agrupada por nível e contrato."""
@@ -306,8 +273,3 @@ class ReviewRepository:
 
 def _awake():
     return or_(Job.snoozed_until.is_(None), Job.snoozed_until <= utcnow())
-
-
-def _aware(value):
-    """O SQLite devolve datetime sem fuso; gravamos sempre em UTC."""
-    return value if value.tzinfo else value.replace(tzinfo=UTC)

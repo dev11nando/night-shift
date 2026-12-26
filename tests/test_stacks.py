@@ -217,12 +217,9 @@ def test_queue_filter_by_stack(paths):
             s.flush()
             s.add(Score(job_id=row.id, llm_score=60, embed_similarity=0.5, red_flags=[]))
     client = TestClient(create_app(sessions))
-    java_only = client.get("/fila?view=manual&stack=java").text
-    assert (
-        "Desenvolvedor Java Júnior" in java_only and "Desenvolvedor Python Pleno" not in java_only
-    )
-    assert 'class="tag stack stack-java"' in java_only
-    assert client.get("/fila?stack=cobol").status_code == 422
+    java = client.get("/api/desk?stack=java").json()["jobs"]
+    assert [j["title"] for j in java] == ["Desenvolvedor Java Júnior"]
+    assert client.get("/api/desk?stack=cobol").status_code == 422
     engine.dispose()
 
 

@@ -4,7 +4,6 @@ from datetime import timedelta
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from night_shift.adapters.contacts import ContactFinder
@@ -23,13 +22,10 @@ from night_shift.application.outreach import (
 from night_shift.application.pipeline import Pipeline
 from night_shift.config import CompanyConfig, OutreachConfig, Profile
 from night_shift.domain.contacts import pick_contact, recruiting_rank, same_company
-from night_shift.domain.enums import OutreachStatus
 from night_shift.runtime.stop_flag import StopFlag
-from night_shift.web.app import create_app, gmail_compose
 from tests.test_cv import CV
 
 PROFILE = Profile(name="Marcos Fernando", email="m@x.com")
-HX = {"HX-Request": "true"}
 
 # ---------------------------------------------------------------- contatos
 
@@ -249,10 +245,6 @@ def test_company_stack_from_about_is_allowed():
 
 def test_links():
     assert "linkedin.com/search/results/people" in linkedin_people_search("Acme")
-    url = gmail_compose("talentos@acme.com", "Assunto", "Corpo com acento é")
-    assert (
-        url.startswith("https://mail.google.com/mail/?view=cm") and "to=talentos%40acme.com" in url
-    )
 
 
 # ------------------------------------------------------- fila e pipeline
@@ -366,55 +358,3 @@ def test_found_contact_fills_drafts_without_address(sessions):
         repo.save_discovery(company, "contato@b.com", "https://b.com", None, None)
     with sessions() as s:
         assert s.get(Outreach, draft.id).to_address == "contato@b.com"
-
-
-# ---------------------------------------------------------------- painel
-
-
-def test_outreach_page_and_actions(sessions):
-    ids = add_companies(sessions)
-    with sessions.begin() as s:
-        company = s.get(Company, ids["Com RH"])
-        company.careers_url = "https://a.com/carreiras"
-        row = OutreachRepository(s).save_message(company, GOOD)
-        oid = row.id
-    client = TestClient(create_app(sessions))
-
-    html = client.get("/outreach").text
-    assert "Com e-mail (1)" in html and "Sem e-mail (0)" in html and "Com RH" in html
-    assert "Sou Marcos Fernando" in html and "Abrir no Gmail" in html
-    assert "Nota do LinkedIn" not in html
-    assert "https://a.com/carreiras" in html and "linkedin.com/search" in html
-    assert 'title="e-mails prontos para enviar">1</span>' in html
-
-    assert client.post(f"/outreach/{oid}/sent").status_code == 403
-    resp = client.post(f"/outreach/{oid}/sent", headers=HX)
-    sent = resp.text
-    assert "Responderam" in sent
-    assert f'"undo": "/outreach/{oid}/undo"' in resp.headers["HX-Trigger"]
-    with sessions() as s:
-        row = s.get(Outreach, oid)
-        assert row.status is OutreachStatus.SENT and row.company.last_contacted_at is not None
-        assert OutreachRepository(s).candidates(10)[0].name != "Com RH", "60 dias sem recontato"
-
-    client.post(f"/outreach/{oid}/undo", headers=HX)
-    with sessions() as s:
-        assert s.get(Outreach, oid).company.last_contacted_at is None
-    assert client.post(f"/outreach/{oid}/nada", headers=HX).status_code == 404
-    assert client.post("/outreach/999/sent", headers=HX).status_code == 404
-
-
-def test_outreach_tabs_split_drafts_by_email(sessions):
-    ids = add_companies(sessions)
-    with sessions.begin() as s:
-        repo = OutreachRepository(s)
-        repo.save_message(s.get(Company, ids["Com RH"]), GOOD)
-        repo.save_message(s.get(Company, ids["Fintech"]), GOOD)
-    client = TestClient(create_app(sessions))
-
-    default = client.get("/outreach").text
-    assert "Com e-mail (1)" in default and "Sem e-mail (1)" in default
-    assert "Com RH" in default and "Fintech" not in default.split("<main>")[1]
-    sem = client.get("/outreach?view=sem-email").text
-    assert "Fintech" in sem and "recrutadores no LinkedIn" in sem
-    assert client.get("/outreach?view=pendentes").status_code == 200, "link antigo continua"

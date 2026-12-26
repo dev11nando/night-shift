@@ -433,7 +433,7 @@ def outreach(
     ),
 ) -> None:
     """Varre os sites das empresas (e-mail de recrutamento ou de contato geral, carreiras) e
-    escreve e-mails de outreach. Nada é enviado: tudo fica na aba Outreach do painel.
+    escreve e-mails de outreach. Nada é enviado: tudo fica em Mensagens, no painel.
     Com `-n 0`, só varre os sites, sem escrever e-mails."""
     _run_steps("outreach", lambda p, prof, pipe: _outreach_steps(p, prof, pipe, limit, recheck))
 
@@ -532,12 +532,9 @@ def serve(
         threading.Timer(1.0, webbrowser.open, args=[url]).start()
     try:
         prof = load_profile(paths.profile_file)
-        threshold, daily_outreach = (
-            prof.automation.auto_apply_min_score,
-            prof.llm.claude_daily_outreach,
-        )
+        threshold = prof.automation.auto_apply_min_score
     except ConfigError:
-        threshold, daily_outreach = AutomationConfig().auto_apply_min_score, 10
+        threshold = AutomationConfig().auto_apply_min_score
     scheduler = _scheduler()
 
     def turn_everything_off() -> list[str]:
@@ -575,7 +572,6 @@ def serve(
         logs_dir=paths.logs_dir,
         request_stop=StopFlag(paths.run_dir).request,
         start_run=(lambda: _start_on_demand(paths)) if scheduler else None,
-        outreach_daily_limit=daily_outreach,
         make_candidate=make_candidate,
         profile_file=paths.profile_file,
         cv_source=paths.cv_profile_file,

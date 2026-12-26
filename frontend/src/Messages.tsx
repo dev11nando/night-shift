@@ -59,6 +59,7 @@ export function Messages({ notify, startView, startId }: Props) {
   const refresh = () => {
     client.invalidateQueries({ queryKey: ["messages"] });
     client.invalidateQueries({ queryKey: ["company"] });
+    client.invalidateQueries({ queryKey: ["pending"] });
   };
   const edit = useMutation({
     mutationFn: (m: { id: number; text: MessageText }) => api.editMessage(m.id, m.text),

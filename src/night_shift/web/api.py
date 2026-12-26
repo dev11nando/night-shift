@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from night_shift.adapters.questions import Question
 from night_shift.adapters.storage.answers import AnswersRepository
-from night_shift.adapters.storage.models import Job, Score
+from night_shift.adapters.storage.models import Application, Job, Score
 from night_shift.adapters.storage.review import APPLIED, ReviewRepository
 from night_shift.application.form_guide import (
     Kind,
@@ -36,7 +36,7 @@ def _iso(value: datetime) -> str:
 
 
 UtcTime = Annotated[datetime, PlainSerializer(_iso)]
-View = Literal["fila", "conferir", "adiadas", "aplicadas", "descartadas"]
+View = Literal["fila", "conferir", "adiadas", "aplicadas", "descartadas", "fechadas"]
 
 
 # O nome do PDF não muda quando você edita o CV: sem isto o navegador pode usar o antigo.
@@ -62,6 +62,17 @@ class JobRow(BaseModel):
     closed: bool
 
 
+class AssistedApply(BaseModel):
+    """Como foi o preenchimento feito por ``night-shift apply``."""
+
+    sent: bool
+    filled: int
+    resume_attached: bool
+    unanswered: int  # obrigatórias que ficaram para você
+    captcha: str | None
+    shots: list[Literal["preenchido", "confirmado"]]
+
+
 class JobDetail(JobRow):
     company_id: int | None
     url: str
@@ -69,6 +80,8 @@ class JobDetail(JobRow):
     red_flags: list[str]
     description: str
     letter: str | None
+    letter_subject: str | None
+    apply: AssistedApply | None
     cv_name: str | None
     has_form: bool
     applied_at: UtcTime | None
@@ -80,6 +93,7 @@ class Counts(BaseModel):
     adiadas: int
     aplicadas: int
     descartadas: int
+    fechadas: int
     awaiting_score: int
 
 
@@ -150,6 +164,23 @@ def job_row(sc: Score) -> dict:
     }
 
 
+SHOTS = {"preenchido": "filled_shot", "confirmado": "confirmed_shot"}
+
+
+def assisted(app: Application | None) -> AssistedApply | None:
+    data = ((app.answers or {}) if app else {}).get("apply")
+    if not data:
+        return None
+    return AssistedApply(
+        sent=app.status is ApplicationStatus.AUTO_APPLIED,
+        filled=len(data.get("filled") or []),
+        resume_attached=bool(data.get("resume_attached")),
+        unanswered=len(data.get("unanswered_required") or []),
+        captcha=data.get("captcha") or None,
+        shots=[kind for kind, key in SHOTS.items() if data.get(key)],
+    )
+
+
 def from_app(request: Request) -> None:
     """Escrita só com o header do front: outro site não consegue mandá-lo sem CORS, que esta
     API não libera."""
@@ -162,6 +193,7 @@ def build_api(
     auto_threshold: int,
     *,
     cv_dir: Path | None = None,
+    shots_dir: Path | None = None,
     logs_dir: Path | None = None,
     start_run: Callable[[], str] | None = None,
     request_stop: Callable[[], None] | None = None,
@@ -187,6 +219,7 @@ def build_api(
             adiadas=len(r.snoozed()),
             aplicadas=c.applied,
             descartadas=c.discarded,
+            fechadas=c.closed,
             awaiting_score=r.awaiting_score(),
         )
 
@@ -226,6 +259,8 @@ def build_api(
             scores = r.links(q)
         elif view == "adiadas":
             scores = r.snoozed()
+        elif view == "fechadas":
+            scores = r.closed()
         else:
             applied = view == "aplicadas"
             scores = r.decided(APPLIED if applied else (ApplicationStatus.DISCARDED,))
@@ -244,6 +279,8 @@ def build_api(
             red_flags=job.score.red_flags or [],
             description=job.description,
             letter=app.cover_letter if app else None,
+            letter_subject=(app.answers or {}).get("letter_subject") if app else None,
+            apply=assisted(app),
             cv_name=pdf.name if pdf else None,
             has_form=has_form(job),
             applied_at=app.applied_at if app else None,
@@ -261,6 +298,21 @@ def build_api(
             content_disposition_type="inline",
             headers=FRESH,
         )
+
+    @api.get("/jobs/{job_id}/shot/{kind}")
+    def shot(r: Repo, job_id: int, kind: Literal["preenchido", "confirmado"]) -> FileResponse:
+        app = get_job(r, job_id).application
+        path = (((app.answers or {}) if app else {}).get("apply") or {}).get(SHOTS[kind])
+        png = Path(path).resolve() if path else None
+        # Só serve arquivo de dentro da pasta de prints, mesmo que o banco tenha outro caminho.
+        if (
+            png is None
+            or shots_dir is None
+            or not png.is_relative_to(shots_dir.resolve())
+            or not png.is_file()
+        ):
+            raise HTTPException(404, "print não encontrado")
+        return FileResponse(png, media_type="image/png")
 
     @api.get("/jobs/{job_id}/form")
     def form(job_id: int) -> list[FormRow]:

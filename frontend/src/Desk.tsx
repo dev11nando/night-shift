@@ -12,6 +12,7 @@ const VIEWS: [View, string][] = [
   ["adiadas", "Adiadas"],
   ["aplicadas", "Aplicadas"],
   ["descartadas", "Descartadas"],
+  ["fechadas", "Saíram do ar"],
 ];
 const EMPTY: Record<View, string> = {
   fila: "Nada na fila com esses filtros.",
@@ -19,6 +20,7 @@ const EMPTY: Record<View, string> = {
   adiadas: "Nenhuma vaga adiada.",
   aplicadas: "Nenhuma candidatura marcada ainda.",
   descartadas: "Nenhuma vaga descartada.",
+  fechadas: "Nenhuma vaga saiu do ar antes de você decidir.",
 };
 const DONE: Record<Action, string> = {
   applied: "Marcada como enviada",
@@ -61,7 +63,7 @@ export function Desk({ notify: show, open }: Props) {
   const current: JobRow | undefined = linked ? detail.data : (listed ?? jobs[0]);
   const pending = linked
     ? current?.status === "queued"
-    : filters.view === "fila" || filters.view === "conferir";
+    : filters.view === "fila" || filters.view === "conferir" || filters.view === "fechadas";
 
   const select = (id: number | null) => {
     setSelected(id);
@@ -141,7 +143,7 @@ export function Desk({ notify: show, open }: Props) {
     } else if (key === "1") apply();
     else if (pending && key === "e") decide("applied");
     else if (pending && key === "2") decide("discard");
-    else if (pending && key === "h" && current) setSnoozing(true);
+    else if (pending && key === "h" && current && !current.closed) setSnoozing(true);
     else return false;
     return true;
   });

@@ -3,7 +3,7 @@ import pytest
 from night_shift.application.keywords import KeywordEmbedder, tokenize
 from night_shift.application.scoring import cosine
 from night_shift.domain.enums import Source
-from night_shift.domain.lanes import Lane, lane_for, manual_reason
+from night_shift.domain.lanes import Lane, lane_for
 
 CV = "Python FastAPI SQLAlchemy AWS Lambda SQS LLMs análise de crédito fintech Python"
 
@@ -47,9 +47,3 @@ def test_similarity_prefers_matching_stack():
 )
 def test_lane_for(source, score, flags, lane):
     assert lane_for(source, score, flags, threshold=85) is lane
-
-
-def test_manual_reason_explains_first_blocker():
-    assert "gupy" in manual_reason(Source.GUPY, 99, [], 85)
-    assert manual_reason(Source.LEVER, 60, [], 85) == "nota abaixo de 85"
-    assert manual_reason(Source.LEVER, 90, ["x"], 85) == "tem alertas"

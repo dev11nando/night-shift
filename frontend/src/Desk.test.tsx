@@ -10,7 +10,7 @@ const job = (id: number, title: string, url = `https://example.com/${id}`): JobD
   id, title, url, company_id: null, company: "Empresa", source: "greenhouse", stack: "python", level: null,
   work_model: null, contract: null, location: null, salary_min: null, salary_max: null,
   score: 90 - id, alerts: 0, status: "queued", snoozed_until: null, closed: false,
-  rationale: "Combina", red_flags: [], description: "Texto", letter: null, cv_name: "cv.pdf",
+  rationale: "Combina", red_flags: [], description: "Texto", letter: null, letter_subject: null, apply: null, cv_name: "cv.pdf",
   has_form: id === 1, applied_at: null,
 });
 

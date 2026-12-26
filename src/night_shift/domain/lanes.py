@@ -30,14 +30,3 @@ def lane_for(source: Source, score: int | None, red_flags: list[str], threshold:
     ):
         return Lane.AUTO
     return Lane.MANUAL
-
-
-def manual_reason(source: Source, score: int | None, red_flags: list[str], threshold: int) -> str:
-    """Por que a vaga não foi para a fila automática (texto curto para o painel)."""
-    if SOURCE_RISK[source] is not RiskLevel.LOW:
-        return f"{source}: candidatura só manual"
-    if score is None or score < threshold:
-        return f"nota abaixo de {threshold}"
-    if red_flags:
-        return "tem alertas"
-    return ""

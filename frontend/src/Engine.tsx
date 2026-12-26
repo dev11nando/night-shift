@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { api, type Engine as EngineData } from "./api";
+import type { Notify } from "./App";
 import { scoreClass } from "./Desk";
 import { dateTime } from "./format";
 
@@ -10,7 +11,50 @@ const RESULT: Record<string, string> = {
   stopped: "Parada por você",
 };
 
-export function Engine() {
+interface Props {
+  notify: Notify;
+  onOff: (report: string[]) => void;
+}
+
+export function Engine(props: Props) {
+  return (
+    <main className="page">
+      <Runs />
+      <System {...props} />
+    </main>
+  );
+}
+
+function System({ notify, onOff }: Props) {
+  const system = useQuery({ queryKey: ["system"], queryFn: api.system });
+  const off = useMutation({
+    mutationFn: api.turnOff,
+    onSuccess: (r) => onOff(r.report),
+    onError: (e) => notify(`Não desliguei: ${e.message}`),
+  });
+  if (!system.data?.schedule && !system.data?.can_turn_off) return null;
+  return (
+    <>
+      <h2>Sistema</h2>
+      {system.data.schedule && <p>Busca automática: {system.data.schedule}</p>}
+      {system.data.can_turn_off && (
+        <button
+          className="danger"
+          disabled={off.isPending}
+          onClick={() =>
+            window.confirm(
+              "Desligar o night-shift? Para a busca em andamento, desliga a busca automática e fecha este painel.",
+            ) && off.mutate()
+          }
+        >
+          {off.isPending ? "Desligando…" : "Desligar tudo"}
+        </button>
+      )}
+    </>
+  );
+}
+
+function Runs() {
   const query = useQuery({
     queryKey: ["engine"],
     queryFn: api.engine,
@@ -21,7 +65,7 @@ export function Engine() {
   const e = query.data;
   if (!e.history.length) return <p className="notice">Nenhuma busca ainda. Use “Buscar vagas” no topo.</p>;
   return (
-    <main className="page">
+    <>
       <h1>{e.running ? "Buscando agora" : "Última busca"}</h1>
       <p className="muted">
         {e.running ? `Rodando há ${e.elapsed}` : `${dateTime(e.history[0]!.started_at)}, durou ${e.elapsed}`}
@@ -64,7 +108,7 @@ export function Engine() {
           <Run key={r.id} run={r} />
         ))}
       </ul>
-    </main>
+    </>
   );
 }
 

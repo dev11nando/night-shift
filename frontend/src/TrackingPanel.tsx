@@ -21,6 +21,7 @@ export function TrackingPanel({ jobId, columns, onMove, onClose, notify }: Props
     onSuccess: (data) => {
       client.setQueryData(["tracking", jobId], data);
       client.invalidateQueries({ queryKey: ["board"] });
+      client.invalidateQueries({ queryKey: ["pending"] });
     },
     onError: (e) => notify(`Não salvei: ${e.message}`),
   });

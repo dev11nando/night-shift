@@ -45,9 +45,17 @@ class Step(BaseModel):
     rate: int | None  # % que chegou aqui vindo da etapa anterior
 
 
+class SourceRow(BaseModel):
+    source: str
+    reached: list[int]  # quantas chegaram a cada etapa, na ordem de ``steps``
+
+
 class Board(BaseModel):
     columns: list[Column]
     steps: list[Step]
+    sources: list[SourceRow]
+    messages_sent: int
+    messages_replied: int
 
 
 class Event(BaseModel):
@@ -169,7 +177,8 @@ def build_tracking_api(sessions: sessionmaker[Session]) -> APIRouter:
         repo = FunnelRepository(s)
         columns = repo.board()
         notes = repo.notes([a.job_id for apps in columns.values() for a in apps])
-        total = repo.conversions()[0]
+        total, *by_source = repo.conversions()
+        sent, replied = repo.outreach_stats()
         return Board(
             columns=[
                 Column(
@@ -196,6 +205,9 @@ def build_tracking_api(sessions: sessionmaker[Session]) -> APIRouter:
                 Step(label=label, reached=total.reached[i], rate=total.rate(i - 1) if i else None)
                 for i, (_, label, _) in enumerate(STAGES)
             ],
+            sources=[SourceRow(source=c.label, reached=c.reached) for c in by_source],
+            messages_sent=sent,
+            messages_replied=replied,
         )
 
     @api.get("/jobs/{job_id}/tracking")
