@@ -190,3 +190,8 @@ blockquote { margin: .4rem 0; padding: .1rem 0 .1rem .8rem; border-left: 3px sol
 .gaps li { margin: .35rem 0; }
 .question-card { padding: .5rem 0; border-top: 1px solid var(--border); }
 .page .question-card summary { margin-top: 0; }
+
+.reply { margin: 1rem 0; padding: .1rem 0 .1rem 1rem; border-left: 3px solid var(--accent); }
+.reply h2 { margin-top: 0; }
+.confirm { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.confirm p { margin: 0; flex-basis: 100%; overflow-wrap: anywhere; }

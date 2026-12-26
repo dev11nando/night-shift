@@ -150,6 +150,10 @@ export interface Message {
   status: string;
   created_at: string;
   sent_at: string | null;
+  /** Tem rascunho no Gmail. */
+  gmail_draft: boolean;
+  gmail_thread: string | null;
+  reply: { at: string; kind: "reply" | "auto" | "bounce"; sender: string; text: string } | null;
 }
 
 export interface MessagesData {
@@ -223,6 +227,13 @@ export interface CompanyDetail {
     created_at: string;
     sent_at: string | null;
   }[];
+}
+
+export interface GmailStatus {
+  configured: boolean;
+  connected: boolean;
+  email: string | null;
+  error: string | null;
 }
 
 interface Evidenced {
@@ -377,6 +388,15 @@ export const api = {
   messages: (view: MessageView) => call<MessagesData>(`/messages?view=${view}`),
   editMessage: (id: number, m: MessageText) => call<Message>(`/messages/${id}`, m),
   decideMessage: (id: number, action: MessageAction) => call<Message>(`/messages/${id}/decision`, { action }),
+  gmail: () => call<GmailStatus>("/gmail"),
+  gmailClient: (content: string) => call<GmailStatus>("/gmail/client", { content }),
+  connectGmail: () => call<{ url: string }>("/gmail/connect", {}),
+  disconnectGmail: () => call<GmailStatus>("/gmail/disconnect", {}),
+  checkGmail: (force = false) =>
+    call<{ replies: number; sent: number; bounced: number }>(`/gmail/check?force=${force}`, {}),
+  draftMessage: (id: number) => call<Message>(`/messages/${id}/draft`, {}),
+  /** Envia de verdade. O servidor recusa se o texto não for o que está salvo. */
+  sendMessage: (id: number, m: MessageText) => call<Message>(`/messages/${id}/send`, m),
   interview: (jobId: number) => call<InterviewData>(`/jobs/${jobId}/interview`),
   writeInterview: (jobId: number) => call<InterviewData>(`/jobs/${jobId}/interview`, {}),
   contacts: (company: string) => call<ContactsData>(`/contacts?${new URLSearchParams({ company })}`),
